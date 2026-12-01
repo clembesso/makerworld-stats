@@ -42,7 +42,7 @@ No `npm install` is needed to run it (there is no runtime dependency). To keep i
 1. Open `http://<your server>:8080`.
 2. **Choose the page password** with the setup code printed in the server log (or set `DASHBOARD_PASSWORD` beforehand and skip this step).
 3. **Connect your MakerWorld account**: your Bambu Lab e-mail and password, then the code Bambu Lab e-mails you if it asks for one (or your two-factor app code).
-   Accounts created with Google or Apple have no password: paste the access key instead (the value of the `token` cookie on makerworld.com, explained on the page).
+   Accounts created with Google or Apple have no password, and accounts with **two-factor authentication** cannot be confirmed from a server (Bambu Lab's site blocks non-browsers): for both, paste the access key instead (the value of the `token` cookie on makerworld.com, explained on the page).
 4. The first reading takes a few seconds, then the dashboard appears.
 
 After that:

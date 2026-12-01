@@ -26,6 +26,7 @@ async function attempt(id, call) {
       return;
     }
     fail(id, r);
+    if (r.error === "tfa_blocked") { $("tokenBox").open = true; $("tokenBox").scrollIntoView({ behavior: "smooth" }); $("token").focus(); }
   } catch (err) {
     fail(id, err);
   } finally {

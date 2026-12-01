@@ -7,7 +7,9 @@
  * Flows answered by the login endpoint:
  *   - accessToken right away;
  *   - loginType "verifyCode": a code is sent by e-mail, then log in with it;
- *   - loginType "tfa": two-factor app code, checked on bambulab.com.
+ *   - loginType "tfa": two-factor app code, checked on bambulab.com. That
+ *     site blocks non-browsers (Cloudflare), so this usually fails and the
+ *     page offers the pasted access key instead.
  */
 import { API, ApiError, getJson } from "./mw-api.js";
 import { loadSecrets, saveSecrets } from "./store.js";
@@ -75,6 +77,9 @@ export async function loginTfa(account, tfaKey, tfaCode) {
   } catch (err) {
     throw new ApiError("network", `${TFA_URL} (${err.message})`);
   }
+  // bambulab.com sits behind a Cloudflare challenge that only real browsers
+  // pass: the two-factor step then cannot be done from a server.
+  if (r.status === 403 && (r.headers.get("cf-mitigated") || "").includes("challenge")) return { ok: false, error: "tfa_blocked" };
   if (!r.ok) return { ok: false, error: "bad_code" };
   const cookies = typeof r.headers.getSetCookie === "function" ? r.headers.getSetCookie() : [];
   const token = cookies.map((c) => /^token=([^;]+)/.exec(c)).find(Boolean)?.[1];
