@@ -2,6 +2,8 @@
   "name": "makerworld-stats-server",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": "github:clembesso/makerworld-stats",
   "description": "Self-hosted private daily statistics for your own MakerWorld account.",
   "type": "module",
   "engines": { "node": ">=20" },

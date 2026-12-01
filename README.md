@@ -40,13 +40,14 @@ One install = one MakerWorld account. English and French. No third-party service
 - [Privacy and security](#privacy-and-security)
 - [Disclaimer](#disclaimer)
 - [Development](#development)
+- [License](#license)
 
 ## Quick start with Docker
 
 On any machine with Docker (Raspberry Pi, Synology/QNAP NAS, home server, VPS):
 
 ```bash
-git clone https://github.com/<owner>/makerworld-stats.git
+git clone https://github.com/clembesso/makerworld-stats.git
 cd makerworld-stats
 # edit TZ in docker-compose.yml (time zone of the 12:00 snapshot)
 docker compose up -d --build
@@ -60,7 +61,7 @@ Then open `http://<machine address>:8080` and follow [First start](#first-start)
 You only need **Node.js 20 or later**: there is nothing to install with npm.
 
 ```bash
-git clone https://github.com/<owner>/makerworld-stats.git
+git clone https://github.com/clembesso/makerworld-stats.git
 cd makerworld-stats
 TZ=Europe/Paris node server/index.js
 ```
@@ -249,3 +250,7 @@ public/                pages: dashboard, settings, sign-in, account connection
 public/lib/            shared code: calculations and forecasts, charts, strings (en/fr)
 docs/                  screenshots
 ```
+
+## License
+
+[MIT](LICENSE). Not affiliated with Bambu Lab or MakerWorld.
