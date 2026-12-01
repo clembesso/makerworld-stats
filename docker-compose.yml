@@ -1,0 +1,18 @@
+services:
+  makerworld-stats:
+    build: .
+    container_name: makerworld-stats
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Time zone of the daily 12:00 snapshot and of the days in the charts.
+      TZ: Europe/Paris
+      # Optional: fixed page password. Leave empty to choose it at first start
+      # with the setup code printed by `docker compose logs`.
+      DASHBOARD_PASSWORD: ""
+    volumes:
+      - mws-data:/data
+
+volumes:
+  mws-data:

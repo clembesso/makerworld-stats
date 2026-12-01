@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>MakerWorld Stats</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="viz-root">
+<div class="wrap narrow">
+  <header><div><h1>MakerWorld Stats</h1></div></header>
+  <form class="card c-cyan" id="form" autocomplete="on">
+    <h2><span class="ico">◈</span><span id="title"></span></h2>
+    <div class="sub" id="intro"></div>
+    <div class="form">
+      <div class="line" id="codeLine" hidden>
+        <label for="setupCode" data-t="lSetupCode"></label>
+        <input id="setupCode" class="field" type="text" autocomplete="one-time-code" spellcheck="false">
+      </div>
+      <div class="line">
+        <label for="password" data-t="lPassword"></label>
+        <input id="password" class="field wide-sm" type="password" autocomplete="current-password" required minlength="1">
+      </div>
+    </div>
+    <div class="controls">
+      <button type="submit" class="btn" id="go"></button>
+      <span class="err" id="msg" role="alert"></span>
+    </div>
+  </form>
+</div>
+<script type="module" src="login.js"></script>
+</body>
+</html>

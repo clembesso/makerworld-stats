@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>MakerWorld Stats</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="viz-root">
+<div class="wrap narrow">
+  <header>
+    <div><h1>MakerWorld Stats</h1></div>
+    <div class="headlinks"><a href="./" id="back" data-t="oBack" hidden></a></div>
+  </header>
+  <div class="card warn" id="expired" style="display:none"><b data-t="cExpired"></b></div>
+
+  <form class="card c-violet" id="loginForm" autocomplete="on">
+    <h2><span class="ico">◈</span><span data-t="cTitle"></span></h2>
+    <div class="sub" data-t="cText"></div>
+    <div class="form">
+      <div class="line"><label for="account" data-t="cEmail"></label>
+        <input id="account" class="field wide-sm" type="email" autocomplete="username" required></div>
+      <div class="line"><label for="mwPassword" data-t="cPassword"></label>
+        <input id="mwPassword" class="field wide-sm" type="password" autocomplete="current-password" required></div>
+    </div>
+    <div class="controls">
+      <button type="submit" class="btn" data-t="cButton"></button>
+      <span class="err" id="loginMsg" role="alert"></span>
+    </div>
+    <div class="help sub" data-t="cPrivacy"></div>
+  </form>
+
+  <form class="card c-violet" id="codeForm" autocomplete="off" hidden>
+    <h2><span class="ico">✉</span><span data-t="cCodeTitle"></span></h2>
+    <div class="sub" id="codeText"></div>
+    <div class="form">
+      <div class="line"><label for="code" data-t="cCode"></label>
+        <input id="code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>
+    </div>
+    <div class="controls">
+      <button type="submit" class="btn" data-t="cCodeButton"></button>
+      <button type="button" class="btn ghost" id="restart" data-t="cRestart"></button>
+      <span class="err" id="codeMsg" role="alert"></span>
+    </div>
+  </form>
+
+  <details class="card c-blue" id="tokenBox">
+    <summary data-t="cTokenTitle"></summary>
+    <form id="tokenForm" autocomplete="off">
+      <div class="sub" data-t="cTokenText"></div>
+      <div class="form">
+        <div class="line"><label for="token" data-t="cToken"></label>
+          <input id="token" class="field wide-sm" type="password" spellcheck="false" required></div>
+      </div>
+      <div class="controls">
+        <button type="submit" class="btn" data-t="cTokenButton"></button>
+        <span class="err" id="tokenMsg" role="alert"></span>
+      </div>
+    </form>
+  </details>
+</div>
+<script type="module" src="connect.js"></script>
+</body>
+</html>

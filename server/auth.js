@@ -1,0 +1,81 @@
+/*
+ * Page password and sessions.
+ *
+ * - The password is DASHBOARD_PASSWORD, or one chosen at first start with a
+ *   one-time setup code printed in the server log. It is kept as a scrypt hash.
+ * - A session is a signed cookie (HMAC-SHA256, 30 days, HttpOnly,
+ *   SameSite=Strict). Changing the password invalidates every session.
+ */
+import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { loadSecrets, saveSecrets } from "./store.js";
+
+const scrypt = promisify(scryptCb);
+const COOKIE = "mws_session";
+const DAYS = 30;
+
+const hash = async (password, salt) => (await scrypt(password, salt, 64)).toString("hex");
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export const isSetUp = (secrets) => Boolean(process.env.DASHBOARD_PASSWORD || secrets.passwordHash);
+
+/* Creates the session key, and a setup code when no password exists yet. */
+export async function ensureSetup() {
+  const secrets = await loadSecrets();
+  let changed = false;
+  if (!secrets.sessionKey) { secrets.sessionKey = randomBytes(32).toString("hex"); changed = true; }
+  if (!isSetUp(secrets) && !secrets.setupCode) { secrets.setupCode = randomBytes(5).toString("hex"); changed = true; }
+  if (changed) await saveSecrets(secrets);
+  return isSetUp(secrets) ? null : secrets.setupCode;
+}
+
+export async function setPassword(password) {
+  const secrets = await loadSecrets();
+  const salt = randomBytes(16).toString("hex");
+  secrets.passwordHash = `${salt}:${await hash(password, salt)}`;
+  secrets.sessionKey = randomBytes(32).toString("hex");
+  delete secrets.setupCode;
+  await saveSecrets(secrets);
+}
+
+export async function checkPassword(password) {
+  if (!password) return false;
+  if (process.env.DASHBOARD_PASSWORD) return same(password, process.env.DASHBOARD_PASSWORD);
+  const secrets = await loadSecrets();
+  if (!secrets.passwordHash) return false;
+  const [salt, h] = secrets.passwordHash.split(":");
+  return same(await hash(password, salt), h);
+}
+
+const sign = (key, payload) => createHmac("sha256", key).update(payload).digest("hex");
+
+export async function newSession() {
+  const { sessionKey } = await loadSecrets();
+  const payload = `${Math.floor(Date.now() / 1000) + DAYS * 86400}.${randomBytes(8).toString("hex")}`;
+  return `${payload}.${sign(sessionKey, payload)}`;
+}
+
+export function readSession(req, secrets) {
+  const raw = (req.headers.cookie || "").split(/;\s*/).find((c) => c.startsWith(COOKIE + "="));
+  if (!raw || !secrets.sessionKey) return false;
+  const value = raw.slice(COOKIE.length + 1);
+  const i = value.lastIndexOf(".");
+  if (i < 0) return false;
+  const payload = value.slice(0, i), mac = value.slice(i + 1);
+  if (!same(mac, sign(secrets.sessionKey, payload))) return false;
+  return Number(payload.split(".")[0]) > Date.now() / 1000;
+}
+
+const attrs = (secure) => `Path=/; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`;
+export const sessionCookie = (value, secure) => `${COOKIE}=${value}; Max-Age=${DAYS * 86400}; ${attrs(secure)}`;
+export const clearCookie = (secure) => `${COOKIE}=; Max-Age=0; ${attrs(secure)}`;
+
+/* At most 10 password or code attempts per address per 10 minutes. */
+const attempts = new Map();
+export function throttle(ip, max = 10, windowMs = 600000) {
+  const now = Date.now();
+  const list = (attempts.get(ip) || []).filter((t) => now - t < windowMs);
+  list.push(now);
+  attempts.set(ip, list);
+  return list.length <= max;
+}

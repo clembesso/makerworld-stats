@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>MakerWorld Stats settings</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="viz-root">
+<div class="wrap" style="max-width:860px">
+  <header>
+    <div>
+      <h1 data-t="oTitle"></h1>
+    </div>
+    <div class="headlinks"><a href="./" data-t="oBack"></a></div>
+  </header>
+
+  <form id="form" autocomplete="off">
+    <section class="card c-cyan">
+      <div class="form">
+        <div class="line">
+          <label for="lang" data-t="oLang"></label>
+          <select id="lang" class="field"><option value="en">English</option><option value="fr">Français</option></select>
+        </div>
+        <div class="line">
+          <label for="paceDays" data-t="oPace"></label>
+          <select id="paceDays" class="field"></select>
+        </div>
+      </div>
+    </section>
+
+    <section class="card c-violet">
+      <h2><span class="ico">◎</span><span data-t="oGift"></span></h2>
+      <div class="form">
+        <div class="line"><label for="cardPoints" data-t="oCardPoints"></label>
+          <input id="cardPoints" type="number" min="1" step="1" class="field" required></div>
+        <div class="line"><label for="cardValue" data-t="oCardValue"></label>
+          <input id="cardValue" type="number" min="0.01" step="0.01" class="field" required></div>
+        <div class="line"><label for="currency" data-t="oCurrency"></label>
+          <input id="currency" type="text" maxlength="3" pattern="[A-Za-z]{3}" class="field" required></div>
+        <div class="line"><label for="held" data-t="oHeld"></label>
+          <input id="held" type="number" min="0" step="0.01" class="field" required></div>
+        <div class="help" data-t="oHeldHelp"></div>
+      </div>
+    </section>
+
+    <section class="card c-amber">
+      <h2><span class="ico">⬢</span><span data-t="oPrinters"></span></h2>
+      <div class="sub" data-t="oPrintersHelp"></div>
+      <div class="printers" id="printers"></div>
+      <div class="controls">
+        <button type="button" class="btn ghost" id="add" data-t="oAdd"></button>
+        <button type="button" class="btn ghost" id="resetPrinters" data-t="oReset"></button>
+      </div>
+    </section>
+
+    <div class="controls" style="margin-top:20px">
+      <button type="submit" class="btn" data-t="oSave"></button>
+      <span class="saved" id="saved" role="status"></span>
+    </div>
+  </form>
+
+  <section class="card c-green">
+    <h2><span class="ico">◈</span><span data-t="oAccount"></span></h2>
+    <div class="sub" id="account"></div>
+    <div class="controls">
+      <a class="btn ghost" href="connect.html" data-t="oChangeAccount"></a>
+      <button type="button" class="btn danger" id="disconnect" data-t="oDisconnect"></button>
+    </div>
+  </section>
+
+  <section class="card c-indigo">
+    <h2><span class="ico">▦</span><span data-t="oData"></span></h2>
+    <div class="sub" data-t="oDataHelp"></div>
+    <div class="sub" id="lastRun" style="margin-top:8px"></div>
+    <div class="controls">
+      <button type="button" class="btn ghost" id="export" data-t="oExport"></button>
+      <button type="button" class="btn danger" id="clear" data-t="oClear"></button>
+      <span class="saved" id="cleared" role="status"></span>
+    </div>
+  </section>
+  <footer data-t="footer"></footer>
+</div>
+<script type="module" src="settings.js"></script>
+</body>
+</html>

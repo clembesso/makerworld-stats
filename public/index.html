@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<title>MakerWorld Stats</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <h1><img id="avatar" class="avatar" alt="" hidden><span id="name">MakerWorld Stats</span></h1>
+      <div class="sub" id="asof"></div>
+    </div>
+    <div class="headlinks">
+      <div class="row">
+        <button type="button" class="link" id="refresh" data-t="refresh"></button>
+        <a href="settings.html" data-t="settingsLink"></a>
+        <button type="button" class="link" id="signout" data-t="signOut"></button>
+        <a id="profileLink" href="https://makerworld.com/" rel="noreferrer" target="_blank" data-t="profileLink"></a>
+      </div>
+    </div>
+  </header>
+
+  <div class="card warn" id="err"></div>
+
+  <section class="card" id="gate" hidden>
+    <h2><span class="ico">◈</span><span id="gateTitle"></span></h2>
+    <div class="sub" id="gateMsg"></div>
+    <div class="controls">
+      <button type="button" id="gateAction" class="btn"></button>
+    </div>
+  </section>
+
+  <main id="app" hidden>
+    <section class="tiles" id="tiles"></section>
+
+    <section class="card c-cyan">
+      <h2><span class="ico">↻</span><span data-t="recapTitle"></span></h2>
+      <div class="kpis" id="recap24"></div>
+      <div class="sub" id="recapSub"></div>
+      <ul class="recap" id="recap"></ul>
+    </section>
+
+    <section class="card c-amber">
+      <h2><span class="ico">★</span><span data-t="topTitle"></span></h2>
+      <div class="sub" id="topSub"></div>
+      <ol class="recap top" id="top"></ol>
+    </section>
+
+    <section class="card hero c-cyan">
+      <h2><span class="ico">◎</span><span data-t="pointsTitle"></span></h2>
+      <div class="sub" id="fcSub"></div>
+      <div class="chart" id="pointsChart"></div>
+      <div class="legend">
+        <span><i></i><span data-t="legBalance"></span></span>
+        <span><i class="band"></i><span data-t="legBand"></span></span>
+        <span><i class="dash"></i><span id="legGoal"></span></span>
+      </div>
+      <div class="cycles" id="cycles"></div>
+    </section>
+
+    <section class="card c-violet">
+      <h2><span class="ico">⬢</span><span id="buyTitle"></span></h2>
+      <div class="sub" id="buySub"></div>
+      <div class="controls">
+        <label class="sub" for="held" id="heldLabel"></label>
+        <input id="held" type="number" min="0" max="10000000" step="1" inputmode="decimal" class="field">
+      </div>
+      <div class="tablewrap"><table id="buy"></table></div>
+      <div class="sub" style="margin-top:8px" data-t="buyNote"></div>
+    </section>
+
+    <section class="card c-blue">
+      <h2><span class="ico">▥</span><span data-t="weeksTitle"></span></h2>
+      <div class="sub" data-t="weeksSub"></div>
+      <div class="chart" id="weekChart"></div>
+      <h3 data-t="earnTitle"></h3>
+      <div class="sub" id="earnSub"></div>
+      <div id="earners"></div>
+    </section>
+
+    <section class="card c-green">
+      <h2><span class="ico">↗</span><span data-t="evoTitle"></span></h2>
+      <div class="sub" id="evoSub"></div>
+      <div class="controls">
+        <div class="seg" id="range" role="group">
+          <button type="button" data-v="7"></button><button type="button" data-v="30" aria-pressed="true"></button>
+          <button type="button" data-v="90"></button><button type="button" data-v="9999"></button>
+        </div>
+      </div>
+      <div class="mlegend" id="evoLegend" role="group"></div>
+      <div class="chart" id="evoChart"></div>
+    </section>
+
+    <section class="card c-indigo">
+      <h2><span class="ico">▦</span><span data-t="tablesTitle"></span></h2>
+      <div class="controls">
+        <div class="seg" id="tab" role="group">
+          <button type="button" data-v="0" aria-pressed="true" data-t="tabModels"></button><button type="button" data-v="1" data-t="tabInsts"></button>
+        </div>
+      </div>
+      <div id="tabModels">
+        <div class="sub" data-t="modelsSub"></div>
+        <div class="tablewrap"><table id="models"></table></div>
+      </div>
+      <div id="tabInsts" hidden>
+        <div class="sub" id="instSub"></div>
+        <div class="tablewrap"><table id="insts"></table></div>
+      </div>
+    </section>
+  </main>
+  <footer data-t="footer"></footer>
+</div>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>
