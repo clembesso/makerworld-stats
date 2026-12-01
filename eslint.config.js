@@ -14,5 +14,6 @@ export default [
     },
   },
   { files: ["public/**/*.js"], languageOptions: { globals: { ...globals.browser } } },
+  { files: ["key-helper/**/*.js"], languageOptions: { sourceType: "script", globals: { ...globals.browser, ...globals.webextensions } } },
   { files: ["server/**/*.js", "test/**/*.js", "eslint.config.js"], languageOptions: { globals: { ...globals.node } } },
 ];

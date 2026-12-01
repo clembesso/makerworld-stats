@@ -1,0 +1,13 @@
+body{width:300px;margin:0;padding:16px 18px;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color:#0f1a2e;background:color-mix(in srgb,#8b5cf6 9%,#fff)}
+h1{font-size:16px;margin:0 0 6px;letter-spacing:-.01em}
+p{margin:0 0 12px;color:#5f6d85;font-size:13px}
+button{width:100%;min-height:42px;border:0;border-radius:12px;background:#8b5cf6;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button:hover{background:#7340e8}
+button:focus-visible{outline:3px solid #00c4b0;outline-offset:2px}
+#status{margin:12px 0;color:#0f1a2e;min-height:1em}
+#status.ok{color:#0e9a50}
+#status.err{color:#c4245f}
+a{display:block;margin:-4px 0 12px;color:#7340e8;font-weight:600;text-decoration:none}
+.warn{font-size:12px;margin:0;padding-top:10px;border-top:1px solid #0f1a2e14}
+[hidden]{display:none}

@@ -1,0 +1,13 @@
+{
+  "name": { "message": "MakerWorld Stats key helper" },
+  "description": { "message": "Copies your MakerWorld access key to the clipboard, to connect your self-hosted MakerWorld Stats. Reads one cookie, sends nothing." },
+  "intro": { "message": "Copies your MakerWorld access key, to paste into your own MakerWorld Stats site." },
+  "copy": { "message": "Copy my access key" },
+  "copied": { "message": "Copied. Paste it on your site's connection page." },
+  "expires": { "message": "This key stops working around $DATE$.", "placeholders": { "date": { "content": "$1" } } },
+  "notLoggedIn": { "message": "You are not logged in to MakerWorld in this browser. Log in, then try again." },
+  "openMw": { "message": "Open makerworld.com" },
+  "needPermission": { "message": "The helper needs permission to read makerworld.com's cookies." },
+  "copyFailed": { "message": "The clipboard refused the copy. Try again." },
+  "warning": { "message": "Keep this key secret: it gives access to your Bambu Lab account. Only paste it into a site you host yourself." }
+}

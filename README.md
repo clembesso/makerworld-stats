@@ -102,7 +102,11 @@ journalctl -u makerworld-stats   # shows the setup code
 1. **Choose the page password.** Open the page, enter the setup code shown in the server log, and choose a password of at least 8 characters. (If you set `DASHBOARD_PASSWORD` beforehand, this step is skipped.)
 2. **Connect your MakerWorld account**, in one of two ways:
    - **E-mail and password** of your Bambu Lab account, then the code Bambu Lab e-mails you if it asks for one.
-   - **Access key**, needed if your account uses **two-factor authentication** or was created with **Google or Apple**. Bambu Lab's site only lets real browsers through the two-factor step, so a server cannot complete it. The access key is the value of the `token` cookie on makerworld.com:
+   - **Access key**, needed if your account uses **two-factor authentication** or was created with **Google or Apple**. Bambu Lab's site only lets real browsers through the two-factor step, so a server cannot complete it. The access key is the value of the `token` cookie on makerworld.com.
+
+     **Easiest:** install the [key helper](key-helper/) browser extension, click its icon on a browser where you are logged in to MakerWorld, then **Copy my access key**, and paste it on the page.
+
+     **Without the extension:**
      1. In your usual browser, open makerworld.com while logged in.
      2. Open the developer tools: `F12`, or `Cmd + Option + I` on a Mac.
      3. Go to the **Application** tab (in Firefox: **Storage**), then **Cookies**, then `https://makerworld.com`.
@@ -248,6 +252,7 @@ server/store.js        JSON files in DATA_DIR
 server/demo.js         invented account for DEMO=1
 public/                pages: dashboard, settings, sign-in, account connection
 public/lib/            shared code: calculations and forecasts, charts, strings (en/fr)
+key-helper/            browser extension that copies the access key (see its README)
 docs/                  screenshots
 ```
 

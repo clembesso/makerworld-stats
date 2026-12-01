@@ -1,0 +1,13 @@
+{
+  "name": { "message": "MakerWorld Stats, assistant de clé" },
+  "description": { "message": "Copie votre clé d'accès MakerWorld dans le presse-papiers, pour relier votre MakerWorld Stats auto-hébergé. Lit un cookie, n'envoie rien." },
+  "intro": { "message": "Copie votre clé d'accès MakerWorld, à coller dans votre propre site MakerWorld Stats." },
+  "copy": { "message": "Copier ma clé d'accès" },
+  "copied": { "message": "Copiée. Collez-la sur la page de connexion de votre site." },
+  "expires": { "message": "Cette clé cessera de fonctionner vers le $DATE$.", "placeholders": { "date": { "content": "$1" } } },
+  "notLoggedIn": { "message": "Vous n'êtes pas connecté à MakerWorld dans ce navigateur. Connectez-vous, puis réessayez." },
+  "openMw": { "message": "Ouvrir makerworld.com" },
+  "needPermission": { "message": "L'assistant a besoin de l'autorisation de lire les cookies de makerworld.com." },
+  "copyFailed": { "message": "Le presse-papiers a refusé la copie. Réessayez." },
+  "warning": { "message": "Gardez cette clé secrète : elle donne accès à votre compte Bambu Lab. Ne la collez que dans un site que vous hébergez vous-même." }
+}
