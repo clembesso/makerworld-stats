@@ -15,7 +15,10 @@ const COOKIE = "mws_session";
 const DAYS = 30;
 
 const hash = async (password, salt) => (await scrypt(password, salt, 64)).toString("hex");
-const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+export const same = (a, b) => {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && timingSafeEqual(x, y);
+};
 
 export const isSetUp = (secrets) => Boolean(process.env.DASHBOARD_PASSWORD || secrets.passwordHash);
 
@@ -77,5 +80,6 @@ export function throttle(ip, max = 10, windowMs = 600000) {
   const list = (attempts.get(ip) || []).filter((t) => now - t < windowMs);
   list.push(now);
   attempts.set(ip, list);
+  if (attempts.size > 1000) for (const [k, v] of attempts) if (now - v.at(-1) >= windowMs) attempts.delete(k);
   return list.length <= max;
 }

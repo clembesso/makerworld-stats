@@ -8,6 +8,9 @@
  *   DASHBOARD_PASSWORD   page password (otherwise chosen at first start)
  *   COOKIE_SECURE        "1" to force Secure cookies (set automatically behind
  *                        an HTTPS proxy that sends X-Forwarded-Proto)
+ *   TRUST_PROXY          "1" behind a reverse proxy (attempt limits per client)
+ *   DEMO                 "1" for an invented account, without password (try-out
+ *                        and screenshots only, on an empty DATA_DIR)
  */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -16,8 +19,9 @@ import { fileURLToPath } from "node:url";
 import { localDay } from "../public/lib/core.js";
 import { clearData, loadDays, loadSecrets, loadSettings, loadState, saveSettings, DATA_DIR } from "./store.js";
 import { runSnapshot } from "./snapshot.js";
+import { seedDemo } from "./demo.js";
 import { forget, loginCode, loginPassword, loginTfa, useToken } from "./bambu-auth.js";
-import { checkPassword, ensureSetup, isSetUp, newSession, readSession, sessionCookie, setPassword, clearCookie, throttle } from "./auth.js";
+import { checkPassword, clearCookie, ensureSetup, isSetUp, newSession, readSession, same, sessionCookie, setPassword, throttle } from "./auth.js";
 
 const PUBLIC = resolve(fileURLToPath(new URL("../public", import.meta.url)));
 const PORT = Number(process.env.PORT || 8080);
@@ -31,6 +35,8 @@ const SECURITY = {
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
 };
+const DEMO = process.env.DEMO === "1";
+const signedIn = (req, secrets) => DEMO || readSession(req, secrets);
 const log = (...a) => process.stdout.write(`[${new Date().toISOString()}] ${a.join(" ")}\n`);
 
 /* ── helpers ──────────────────────────────────────────────────────────── */
@@ -61,10 +67,15 @@ async function readBody(req) {
 
 const str = (v, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const secure = (req) => process.env.COOKIE_SECURE === "1" || req.headers["x-forwarded-proto"] === "https";
-const clientIp = (req) => req.socket.remoteAddress || "?";
+// Behind a reverse proxy every request comes from the proxy: with
+// TRUST_PROXY=1 the attempt limits use the first X-Forwarded-For address.
+const clientIp = (req) => (process.env.TRUST_PROXY === "1" && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim())
+  || req.socket.remoteAddress || "?";
 
 async function serveStatic(req, res, path) {
-  const file = normPath(join(PUBLIC, path === "/" ? "index.html" : decodeURIComponent(path)));
+  let rel;
+  try { rel = path === "/" ? "index.html" : decodeURIComponent(path); } catch { return send(res, 404, "Not found"); }
+  const file = normPath(join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + "/")) return send(res, 404, "Not found");
   try {
     const body = await readFile(file);
@@ -77,15 +88,17 @@ async function serveStatic(req, res, path) {
 /* ── API ──────────────────────────────────────────────────────────────── */
 const pendingMw = new Map();   // account → { kind, tfaKey, at } while a login waits for a code
 
+/* Visitors who are not signed in only learn whether the page is set up. */
 async function status(req) {
   const secrets = await loadSecrets();
+  const ok = signedIn(req, secrets);
+  const base = { setUp: DEMO || isSetUp(secrets), signedIn: ok, lang: (await loadSettings()).lang };
+  if (!ok) return base;
   const state = await loadState();
   return {
-    setUp: isSetUp(secrets),
-    signedIn: readSession(req, secrets),
-    mw: secrets.mw ? { connected: true, account: secrets.mw.account, savedAt: secrets.mw.savedAt } : { connected: false },
+    ...base,
+    mw: DEMO ? { connected: true, account: "demo" } : secrets.mw ? { connected: true, account: secrets.mw.account, savedAt: secrets.mw.savedAt } : { connected: false },
     lastRun: state?.lastRun || null,
-    lang: (await loadSettings()).lang,
   };
 }
 
@@ -98,7 +111,7 @@ const routes = {
     const secrets = await loadSecrets();
     if (isSetUp(secrets)) return [409, { error: "already_set_up" }];
     if (!throttle(clientIp(req))) return [429, { error: "too_many_attempts" }];
-    if (str(body.setupCode, 64) !== secrets.setupCode) return [403, { error: "bad_setup_code" }];
+    if (!secrets.setupCode || !same(str(body.setupCode, 64), secrets.setupCode)) return [403, { error: "bad_setup_code" }];
     const password = str(body.password, 200);
     if (password.length < 8) return [400, { error: "password_too_short" }];
     await setPassword(password);
@@ -122,7 +135,7 @@ const privateRoutes = {
     const { inst: _inst, ...rest } = state;   // full instance counters: not needed by the page
     return [200, { settings, state: rest, days }];
   },
-  "POST /api/refresh": async () => [200, await runSnapshot()],
+  "POST /api/refresh": async () => [200, DEMO ? { ok: true, demo: true } : await runSnapshot()],
   "GET /api/settings": async () => [200, await loadSettings()],
   "POST /api/settings": async (req, body) => [200, await saveSettings(body)],
 
@@ -135,8 +148,9 @@ const privateRoutes = {
   "POST /api/mw/code": async (req, body) => {
     if (!throttle(clientIp(req))) return [429, { error: "too_many_attempts" }];
     const account = str(body.account, 200), code = str(body.code, 20);
+    for (const [k, v] of pendingMw) if (Date.now() - v.at > 15 * 60000) pendingMw.delete(k);
     const p = pendingMw.get(account);
-    if (!p || Date.now() - p.at > 15 * 60000) return [400, { error: "start_again" }];
+    if (!p) return [400, { error: "start_again" }];
     const r = p.kind === "tfa" ? await loginTfa(account, p.tfaKey, code) : await loginCode(account, code);
     if (r.ok) pendingMw.delete(account);
     return [200, r];
@@ -169,7 +183,8 @@ const server = createServer(async (req, res) => {
     }
     const open = routes[key], priv = privateRoutes[key];
     if (!open && !priv) return send(res, 404, { error: "not_found" });
-    if (priv && !readSession(req, await loadSecrets())) return send(res, 401, { error: "sign_in" });
+    if (priv && !signedIn(req, await loadSecrets())) return send(res, 401, { error: "sign_in" });
+    if (DEMO && key.startsWith("POST /api/mw/")) return send(res, 403, { error: "demo" });
     const body = req.method === "POST" ? await readBody(req) : null;
     const [status, payload, headers] = await (open || priv)(req, body);
     send(res, status, payload, headers);
@@ -199,12 +214,17 @@ function schedule() {
 
 /* Started after 12:00 without today's snapshot: take it now. */
 async function catchUp() {
+  if (DEMO) return;
   const state = await loadState();
   const ranToday = state?.lastRun?.ok && localDay(new Date(state.lastRun.t * 1000)) === localDay(new Date());
   if (!ranToday && new Date().getHours() >= 12 && (await loadSecrets()).mw) await daily();
 }
 
-const setupCode = await ensureSetup();
+if (DEMO) {
+  await seedDemo();
+  log("DEMO mode: invented account, no page password. Do not use with real data.");
+}
+const setupCode = DEMO ? null : await ensureSetup();
 if (setupCode) log(`First start: open the page and use this setup code to choose the page password: ${setupCode}`);
 server.listen(PORT, HOST, () => {
   log(`MakerWorld Stats on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT} (data in ${DATA_DIR}, time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone})`);

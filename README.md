@@ -1,60 +1,144 @@
-# MakerWorld Stats (self-hosted)
+# MakerWorld Stats
 
-A small website you host yourself (Raspberry Pi, NAS, home server, VPS…) that gives a MakerWorld creator a private dashboard of their own account:
+**A private statistics dashboard for your own MakerWorld account, which you host yourself.**
 
-- **Points and next gift card**: current balance, a forecast of the date you reach the next gift card (Monte-Carlo with 7-day blocks drawn from your recent earnings, 8-in-10 range), and the dates of your past gift cards.
-- **A printer paid with gift cards**: for each printer in your list, how many cards you still need and when you will probably have them.
-- **Since the previous snapshot**: likes, prints and downloads gained since the last daily snapshot, model by model.
-- **Models performing right now**: 7-day ranking (print ×3, download/favourite/like ×1) with the trend against the week before.
+MakerWorld shows your totals, but not how they move day by day, when you will reach the next gift card, or which models are taking off this week. MakerWorld Stats takes a snapshot of your account every day at 12:00 and turns it into one page:
+
+- **Points and next gift card**: your balance, the likely date of the next gift card with an 8-in-10 range, and your past gift cards.
+- **A printer paid with gift cards**: for each printer on your list, how many cards you still need and roughly when you will have them.
+- **Since the previous snapshot**: likes, prints and downloads gained since yesterday, model by model.
+- **Models performing right now**: a 7-day ranking (a print counts 3, a download, favourite or like counts 1), rising or falling against the week before.
 - **Points earned**: points per week over 26 weeks, and which models and print profiles earn them.
-- **Profile evolution**: one line per total (likes, favourites, prints, downloads), over 7 days, 30 days, 90 days or everything.
-- **My models and profiles**: a sortable table of every model and the print profiles that moved.
+- **Profile evolution**: likes, favourites, prints and downloads over 7 days, 30 days, 90 days or everything.
+- **My models and profiles**: a sortable table of all your models, and the print profiles that moved.
 
-One install = one MakerWorld account. Everything stays on your server: no third-party service, no analytics. English and French.
+One install = one MakerWorld account. English and French. No third-party service, no analytics, no tracking.
 
-> Screenshot placeholders: add `docs/dashboard.png` and `docs/settings.png` here.
+![Dashboard (demo account)](docs/dashboard.png)
 
-## Run it
+<details>
+<summary>Settings page</summary>
 
-### With Docker (recommended)
+![Settings (demo account)](docs/settings.png)
+
+</details>
+
+*Screenshots show the built-in demo account, not real data.*
+
+---
+
+## Contents
+
+- [Quick start with Docker](#quick-start-with-docker)
+- [Without Docker](#without-docker)
+- [First start](#first-start)
+- [Where your data is stored](#where-your-data-is-stored)
+- [Settings](#settings)
+- [Putting it on the internet](#putting-it-on-the-internet)
+- [Updating and backing up](#updating-and-backing-up)
+- [FAQ](#faq)
+- [Privacy and security](#privacy-and-security)
+- [Disclaimer](#disclaimer)
+- [Development](#development)
+
+## Quick start with Docker
+
+On any machine with Docker (Raspberry Pi, Synology/QNAP NAS, home server, VPS):
 
 ```bash
-git clone <this repository> makerworld-stats
+git clone https://github.com/<owner>/makerworld-stats.git
 cd makerworld-stats
+# edit TZ in docker-compose.yml (time zone of the 12:00 snapshot)
 docker compose up -d --build
-docker compose logs   # shows the one-time setup code
+docker compose logs      # shows the one-time setup code
 ```
 
-Edit `TZ` in `docker-compose.yml` first: it sets the time of the daily snapshot (12:00) and the days used in the charts.
+Then open `http://<machine address>:8080` and follow [First start](#first-start).
 
-### With Node.js (20 or later)
+## Without Docker
+
+You only need **Node.js 20 or later**: there is nothing to install with npm.
 
 ```bash
-git clone <this repository> makerworld-stats
+git clone https://github.com/<owner>/makerworld-stats.git
 cd makerworld-stats
 TZ=Europe/Paris node server/index.js
 ```
 
-No `npm install` is needed to run it (there is no runtime dependency). To keep it running, use systemd, pm2 or your NAS's task manager. Settings can also go in a `.env` file (see `.env.example`), loaded with `node --env-file=.env server/index.js`.
+The setup code is printed in the terminal. To keep the server running after you close the terminal, use systemd, pm2 or your NAS's task scheduler. You can put the settings in a `.env` file (copy `.env.example`) and start with `node --env-file=.env server/index.js`.
 
-### First start
+<details>
+<summary>Example systemd service (Raspberry Pi, Debian, Ubuntu)</summary>
 
-1. Open `http://<your server>:8080`.
-2. **Choose the page password** with the setup code printed in the server log (or set `DASHBOARD_PASSWORD` beforehand and skip this step).
-3. **Connect your MakerWorld account**: your Bambu Lab e-mail and password, then the code Bambu Lab e-mails you if it asks for one (or your two-factor app code).
-   Accounts created with Google or Apple have no password, and accounts with **two-factor authentication** cannot be confirmed from a server (Bambu Lab's site blocks non-browsers): for both, paste the access key instead (the value of the `token` cookie on makerworld.com, explained on the page).
-4. The first reading takes a few seconds, then the dashboard appears.
+```ini
+# /etc/systemd/system/makerworld-stats.service
+[Unit]
+Description=MakerWorld Stats
+After=network-online.target
+Wants=network-online.target
 
-After that:
+[Service]
+User=pi
+WorkingDirectory=/home/pi/makerworld-stats
+Environment=TZ=Europe/Paris PORT=8080 DATA_DIR=/home/pi/makerworld-stats/data
+ExecStart=/usr/bin/node server/index.js
+Restart=on-failure
 
-- a **snapshot is taken every day at 12:00** (server time zone), and at start-up if the server was off at noon;
-- **Refresh now** on the dashboard takes one immediately (it replaces that day's snapshot).
+[Install]
+WantedBy=multi-user.target
+```
 
-The daily counters (likes, prints, downloads per model) exist from the day you install it, so the recap, ranking and evolution charts fill in over the first days. The **points history is complete from day one**, since MakerWorld keeps it.
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now makerworld-stats
+journalctl -u makerworld-stats   # shows the setup code
+```
 
-### Putting it on the internet
+</details>
 
-The page is protected by its password, but put it behind **HTTPS** if it is reachable from outside your home network (Caddy, nginx, Traefik, Cloudflare Tunnel, Tailscale…). Behind a proxy that sends `X-Forwarded-Proto: https`, cookies are marked `Secure` automatically; otherwise set `COOKIE_SECURE=1`.
+## First start
+
+1. **Choose the page password.** Open the page, enter the setup code shown in the server log, and choose a password of at least 8 characters. (If you set `DASHBOARD_PASSWORD` beforehand, this step is skipped.)
+2. **Connect your MakerWorld account**, in one of two ways:
+   - **E-mail and password** of your Bambu Lab account, then the code Bambu Lab e-mails you if it asks for one.
+   - **Access key**, needed if your account uses **two-factor authentication** or was created with **Google or Apple**. Bambu Lab's site only lets real browsers through the two-factor step, so a server cannot complete it. The access key is the value of the `token` cookie on makerworld.com:
+     1. In your usual browser, open makerworld.com while logged in.
+     2. Open the developer tools: `F12`, or `Cmd + Option + I` on a Mac.
+     3. Go to the **Application** tab (in Firefox: **Storage**), then **Cookies**, then `https://makerworld.com`.
+     4. Click the **`token`** row and copy its whole value (a long string).
+     5. Paste it on the page and click **Use this key**.
+3. The first reading takes a few seconds (it reads your whole points history), then the dashboard opens.
+
+From then on:
+
+- a **snapshot is taken every day at 12:00** (time zone `TZ`). If the server was off at noon, it is taken when the server starts;
+- **Refresh now** on the dashboard takes one right away. It replaces that day's snapshot, so the history keeps one point per day.
+
+The daily counters (likes, prints and downloads per model) start the day you install it. The recap, ranking and evolution charts fill in over the first days. The **points history is complete from day one**, because MakerWorld keeps it.
+
+The access key lasts about 3 months. When it expires, the dashboard sends you back to the connection page.
+
+## Where your data is stored
+
+**Only on your server, in one folder:** `DATA_DIR`.
+
+| Install | Folder |
+|---|---|
+| Docker (provided `docker-compose.yml`) | the Docker volume `mws-data`, mounted at `/data` in the container |
+| Node.js | `./data` next to the code, or the path in `DATA_DIR` |
+
+What it contains:
+
+| File | Content |
+|---|---|
+| `settings.json` | your settings |
+| `state.json` | points history, latest totals of your models and profiles, titles of other people's models that earned you points |
+| `days.json` | one snapshot per day (totals of each model and of your profile) |
+| `secrets.json` | page password hash, session key, MakerWorld access key; readable by the server's user only (mode 600) |
+
+Nothing is sent anywhere except MakerWorld's own API (`api.bambulab.com`, plus `bambulab.com` during two-factor login). The data folder is excluded from git (`.gitignore`), so publishing or forking the code never publishes your data.
+
+Settings → **Export as JSON** downloads everything except `secrets.json`. **Delete all snapshots** empties `state.json` and `days.json` but keeps the settings and the connection.
 
 ## Settings
 
@@ -64,11 +148,9 @@ The page is protected by its password, but put it behind **HTTPS** if it is reac
 | Points per gift card | 524 |
 | Value of one gift card | 40 |
 | Currency | EUR |
-| Gift-card value already held | 0 (increases by itself when a new exchange appears in your points history) |
+| Gift-card value already held | 0. It goes up by itself when a new exchange appears in your points history. |
 | Pace measured over | last 90 days |
-| Target printers | Bambu Lab P2S Combo 599, X2D Combo AMS 749, P3C Combo 1149 (edit names, prices and links freely) |
-
-The settings page also shows the connected account, lets you connect another one or disconnect, export everything as JSON, or delete saved snapshots.
+| Target printers | Bambu Lab P2S Combo 599, X2D Combo AMS 749, P3C Combo 1149. Edit names, prices and links freely. |
 
 Environment variables:
 
@@ -76,40 +158,94 @@ Environment variables:
 |---|---|---|
 | `PORT` | `8080` | port to listen on |
 | `HOST` | `0.0.0.0` | address to listen on |
-| `TZ` | system | time zone of the daily snapshot |
-| `DATA_DIR` | `./data` (`/data` in Docker) | where data is kept |
+| `TZ` | system | time zone of the daily snapshot and of the days in the charts |
+| `DATA_DIR` | `./data` (`/data` in Docker) | where data is stored |
 | `DASHBOARD_PASSWORD` | none | fixed page password (otherwise chosen at first start) |
-| `COOKIE_SECURE` | auto | `1` to force Secure cookies |
+| `COOKIE_SECURE` | automatic | `1` to force Secure cookies |
+| `TRUST_PROXY` | off | `1` behind a reverse proxy, so attempt limits apply per visitor |
+| `DEMO` | off | `1` for the invented demo account (see [Development](#development)) |
+
+## Putting it on the internet
+
+At home, nothing more is needed. To open the page from outside, put it behind **HTTPS** (Caddy, nginx, Traefik, Cloudflare Tunnel, Tailscale…) rather than exposing port 8080 directly. Behind a proxy:
+
+- cookies are marked `Secure` automatically when the proxy sends `X-Forwarded-Proto: https` (otherwise set `COOKIE_SECURE=1`);
+- set `TRUST_PROXY=1` so the attempt limits apply per visitor.
+
+Example with Caddy, which gets the certificate by itself:
+
+```
+stats.example.com {
+    reverse_proxy localhost:8080
+}
+```
+
+## Updating and backing up
+
+```bash
+git pull
+docker compose up -d --build      # or restart the Node process
+```
+
+Your data is not touched by updates. To back it up, copy the data folder. With Docker:
+
+```bash
+docker run --rm -v makerworld-stats_mws-data:/data -v "$PWD":/backup alpine tar czf /backup/mws-backup.tgz -C /data .
+```
+
+The volume is named after the folder you cloned into (`<folder>_mws-data`): check with `docker volume ls`.
+
+## FAQ
+
+**"Code not accepted" or "two-factor authentication" when connecting.** Your account uses two-factor authentication: use the access key (see [First start](#first-start)).
+
+**The dashboard sends me back to the connection page.** The access key has expired (after about 3 months) or was revoked when you logged out of MakerWorld everywhere. Connect again.
+
+**The gift-card date jumps from one day to the next.** It is a forecast built from your recent earnings, redrawn at each snapshot. The range "8 cases out of 10" says how sure it is.
+
+**Dates are one day off compared with MakerWorld.** MakerWorld stores times in UTC. The dashboard shows them in your time zone, so an event at 23:30 UTC belongs to the next day in Paris.
+
+**How do I change the page password?** Set `DASHBOARD_PASSWORD` and restart: it takes over from the password chosen at first start. To go back to choosing it on the page, remove `DASHBOARD_PASSWORD` and the `passwordHash` line from `secrets.json`, then restart: a new setup code is printed. Existing sessions stay valid until they expire, unless you also remove `sessionKey`.
+
+**Can several people use one install?** No: one install follows one MakerWorld account. Run one install per account (for example two Docker services with different ports and volumes).
+
+**It stopped working.** MakerWorld's API is unofficial and can change. Check the server log, and the repository's issues.
 
 ## Privacy and security
 
-- Data lives in `DATA_DIR`: `settings.json`, `state.json` (points history, latest totals), `days.json` (one snapshot per day) and `secrets.json` (mode 600: page password hash, session key, MakerWorld access key). Back up this folder to keep your history.
-- **Your Bambu Lab password is never stored.** It goes from the page to your server, then to `api.bambulab.com`, which returns an access key (valid about 3 months). The server keeps that key only. When it expires, the dashboard asks you to log in again.
-- The access key gives access to your Bambu Lab account: keep `secrets.json` private, and do not share your data folder.
-- The page password is stored as a scrypt hash; sessions are signed cookies (HttpOnly, SameSite=Strict, 30 days). Password and code attempts are limited to 10 per 10 minutes per address.
-- The server only talks to MakerWorld's own API (`api.bambulab.com`, and `bambulab.com` for two-factor codes).
+- **Your Bambu Lab password is never stored.** It goes from the page to your server, then to `api.bambulab.com`, which returns an access key. Only that key is kept, in `secrets.json`.
+- The access key gives access to your Bambu Lab account. Keep `secrets.json` and your backups private.
+- The page password is stored as a scrypt hash. Sessions are signed cookies (HttpOnly, SameSite=Strict, 30 days).
+- Password and code attempts are limited to 10 per 10 minutes per address.
+- Visitors who are not signed in only learn whether the page is set up.
+- The pages use a strict Content-Security-Policy: no external scripts, fonts or trackers. The only outside resources are your model pictures from MakerWorld's image servers.
 
 ## Disclaimer
 
-This is **not** an official Bambu Lab or MakerWorld product. It relies on an **unofficial, undocumented API** that can change or disappear at any time; it may then stop working until it is updated. Figures are estimates: check prices and points on MakerWorld and in the Bambu Lab store before buying anything.
+This project is **not** affiliated with Bambu Lab or MakerWorld. It relies on an **unofficial, undocumented API** that can change or disappear at any time; it may then stop working until it is updated. Use it with your own account only. Figures are estimates: check prices and points on MakerWorld and in the Bambu Lab store before buying anything.
 
 ## Development
 
 ```bash
-npm install
-npm test        # unit tests + a real server on a temporary data folder
+npm install          # ESLint only; the server itself has no dependency
+npm test             # unit tests, plus a real server on a temporary data folder
 npm run lint
+npm run demo         # invented account on http://localhost:8090, no password
 ```
 
-Layout:
+Demo mode (`DEMO=1`) needs an empty data folder (`npm run demo` uses `./data-demo`). It refuses to start on a folder that holds real data, because it has no page password.
+
+Project layout:
 
 ```
 server/index.js        web server, API routes, daily 12:00 job
 server/auth.js         page password, sessions, attempt limits
-server/bambu-auth.js   Bambu Lab login (password, e-mail code, 2FA, pasted key)
+server/bambu-auth.js   Bambu Lab login: password, e-mail code, two-factor, access key
 server/mw-api.js       MakerWorld API client
 server/snapshot.js     one reading of the account
 server/store.js        JSON files in DATA_DIR
+server/demo.js         invented account for DEMO=1
 public/                pages: dashboard, settings, sign-in, account connection
-public/lib/            shared code: calculations, charts, strings (en/fr)
+public/lib/            shared code: calculations and forecasts, charts, strings (en/fr)
+docs/                  screenshots
 ```

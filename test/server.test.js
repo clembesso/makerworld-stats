@@ -34,7 +34,8 @@ test("pages are served, private API needs the password", async () => {
   assert.equal((await fetch(base + "/..%2Fpackage.json")).status, 404);
   assert.equal((await fetch(base + "/api/data")).status, 401);
   const st = await (await fetch(base + "/api/status")).json();
-  assert.deepEqual([st.setUp, st.signedIn, st.mw.connected], [false, false, false]);
+  assert.deepEqual([st.setUp, st.signedIn, st.mw], [false, false, undefined]);
+  assert.equal((await fetch(base + "/%E0%A4%A")).status, 404);
 });
 
 test("first-start setup, then sign-in with the chosen password", async () => {

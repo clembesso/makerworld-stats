@@ -48,6 +48,9 @@ export async function loginPassword(account, password, pending) {
     return { ok: false, need: "code" };
   }
   if (r.loginType === "tfa" && r.tfaKey) {
+    // Say it right away when the two-factor step cannot be reached from here,
+    // rather than after the user has typed a code.
+    if (await tfaBlocked()) return { ok: false, error: "tfa_blocked" };
     pending.set(account, { kind: "tfa", tfaKey: r.tfaKey, at: Date.now() });
     return { ok: false, need: "tfa" };
   }
@@ -61,6 +64,17 @@ export async function loginCode(account, code) {
   } catch (err) {
     if (err.code === "not_logged_in" || err.code === "http") return { ok: false, error: "bad_code" };
     throw err;
+  }
+}
+
+const isChallenge = (r) => r.status === 403 && (r.headers.get("cf-mitigated") || "").includes("challenge");
+
+async function tfaBlocked() {
+  try {
+    const r = await fetch(TFA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(15000) });
+    return isChallenge(r);
+  } catch {
+    return false;
   }
 }
 
@@ -79,7 +93,7 @@ export async function loginTfa(account, tfaKey, tfaCode) {
   }
   // bambulab.com sits behind a Cloudflare challenge that only real browsers
   // pass: the two-factor step then cannot be done from a server.
-  if (r.status === 403 && (r.headers.get("cf-mitigated") || "").includes("challenge")) return { ok: false, error: "tfa_blocked" };
+  if (isChallenge(r)) return { ok: false, error: "tfa_blocked" };
   if (!r.ok) return { ok: false, error: "bad_code" };
   const cookies = typeof r.headers.getSetCookie === "function" ? r.headers.getSetCookie() : [];
   const token = cookies.map((c) => /^token=([^;]+)/.exec(c)).find(Boolean)?.[1];
