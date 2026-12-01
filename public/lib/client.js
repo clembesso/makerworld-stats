@@ -3,7 +3,12 @@ export async function api(path, body) {
   const init = body === undefined
     ? { cache: "no-store", credentials: "same-origin" }
     : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const r = await fetch(path, init);
+  let r;
+  try {
+    r = await fetch(path, init);
+  } catch {
+    throw Object.assign(new Error("offline"), { code: "offline" });
+  }
   if (r.status === 401 && !location.pathname.endsWith("/login.html")) {
     location.href = "login.html";
     throw new Error("sign_in");

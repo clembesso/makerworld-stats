@@ -199,6 +199,7 @@ const en = {
     unexpected_answer: "Bambu Lab answered in an unexpected way. Try the access key below.",
     tfa_blocked: "Accounts with two-factor authentication cannot be confirmed from a server (Bambu Lab's site blocks it). Paste your access key below instead.",
     network: "Cannot reach Bambu Lab from the server.",
+    offline: "This page cannot reach your MakerWorld Stats server. Is it still running?",
     generic: "Something went wrong. Try again.",
   },
 };
@@ -387,6 +388,7 @@ const fr = {
     unexpected_answer: "Réponse inattendue de Bambu Lab. Essayez la clé d'accès ci-dessous.",
     tfa_blocked: "Les comptes avec double authentification ne peuvent pas être validés depuis un serveur (le site de Bambu Lab le bloque). Collez plutôt votre clé d'accès ci-dessous.",
     network: "Le serveur n'arrive pas à joindre Bambu Lab.",
+    offline: "Cette page n'arrive pas à joindre votre serveur MakerWorld Stats. Est-il toujours lancé ?",
     generic: "Un problème est survenu. Réessayez.",
   },
 };
