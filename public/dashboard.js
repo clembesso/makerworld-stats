@@ -45,7 +45,9 @@ function prepare(state, days) {
     t, k, v: +v, design: design ? String(design) : "", inst: inst ? String(inst) : "", day: localDay(billDate(t)),
   })).sort((a, b) => (a.t < b.t ? -1 : 1));
   const billSum = +bills.reduce((s, b) => s + b.v, 0).toFixed(2);
-  const balance = typeof state.points?.balance === "number" ? state.points.balance : billSum;
+  // The profile gives a rounded balance; the history adds up to the exact one.
+  const read = state.points?.balance;
+  const balance = typeof read === "number" && Math.abs(read - billSum) >= 1 ? read : billSum;
   const designs = latest.designs.map((d) => ({
     id: d.id, title: d.title || "", slug: d.slug || "", cover: d.coverUrl || "", now: designRow(d),
   }));
