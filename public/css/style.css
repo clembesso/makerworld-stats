@@ -1,4 +1,4 @@
-/* Typeface: Rubik when installed, otherwise the system sans-serif. */
+/* Typeface: the system sans-serif. */
 /* MakerWorld Stats styles.
    Light base + "pastel per card" theme (the block at the end): one neon accent
    per card, light page, no halos. Swap the theme by editing the variables in
@@ -20,7 +20,7 @@
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;max-width:100%;overflow-x:hidden}
 body{min-height:100vh;color:var(--ink);background:#f3f5f9;
-  font:400 15px/1.55 Rubik,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  font:400 15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;
   padding:max(24px,env(safe-area-inset-top)) 40px 48px}
 ::selection{background:#c9f5ef;color:var(--ink)}
@@ -94,7 +94,7 @@ label.sub{font-size:12.5px;color:var(--text-secondary)}
 /* charts */
 .chart{position:relative;width:100%;margin-top:10px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
-.chart text{fill:#6b7890;font-size:11px;font-family:Rubik,system-ui,sans-serif}
+.chart text{fill:#6b7890;font-size:11px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
 .chart line[stroke="var(--grid)"]{stroke-dasharray:4 6}
 .chart path[stroke="var(--series-1)"]{filter:drop-shadow(0 1px 3px color-mix(in srgb,var(--accent) 35%,transparent))}
 .chart path[fill="var(--series-1)"]{opacity:.8}
