@@ -2,7 +2,7 @@
  * Log in to the Bambu Lab account (the one used on MakerWorld) the way Bambu
  * Studio does, to get an access token. The password goes from the login form
  * straight to api.bambulab.com and is never stored; only the token is kept
- * (secrets.json, mode 600).
+ * (secrets.json, encrypted, mode 600).
  *
  * Flows answered by the login endpoint:
  *   - accessToken right away;
@@ -32,18 +32,31 @@ async function keep(account, data) {
 
 const post = (url, body) => getJson(url, { method: "POST", body });
 
+/* Only a refusal by Bambu Lab means wrong credentials. A server error, a busy
+   service or no network is reported as such, so nobody retypes a correct
+   password (and burns the attempt limit) while Bambu Lab is down. */
+function why(err, refused) {
+  if (!(err instanceof ApiError)) return { ok: false, error: "internal" };
+  if (err.code === "not_logged_in" || err.code === "rejected") return { ok: false, error: refused };
+  if (err.code === "network") return { ok: false, error: "bambu_unreachable" };
+  return { ok: false, error: "bambu_unavailable" };
+}
+
 /* Step 1: e-mail + password. Returns {ok} or {need: "code" | "tfa"}. */
 export async function loginPassword(account, password, pending) {
   let r;
   try {
     r = await post(`${API}/user-service/user/login`, { account, password, apiError: "" });
   } catch (err) {
-    if (err.code === "not_logged_in" || err.code === "http") return { ok: false, error: "bad_credentials" };
-    throw err;
+    return why(err, "bad_credentials");
   }
   if (r.accessToken) return keep(account, r);
   if (r.loginType === "verifyCode") {
-    await post(`${API}/user-service/user/sendemail/code`, { email: account, type: "codeLogin" });
+    try {
+      await post(`${API}/user-service/user/sendemail/code`, { email: account, type: "codeLogin" });
+    } catch (err) {
+      return why(err, "unexpected_answer");
+    }
     pending.set(account, { kind: "code", at: Date.now() });
     return { ok: false, need: "code" };
   }
@@ -59,12 +72,13 @@ export async function loginPassword(account, password, pending) {
 
 /* Step 2a: the code received by e-mail. */
 export async function loginCode(account, code) {
+  let r;
   try {
-    return await keep(account, await post(`${API}/user-service/user/login`, { account, code }));
+    r = await post(`${API}/user-service/user/login`, { account, code });
   } catch (err) {
-    if (err.code === "not_logged_in" || err.code === "http") return { ok: false, error: "bad_code" };
-    throw err;
+    return why(err, "bad_code");
   }
+  return r && r.accessToken ? keep(account, r) : { ok: false, error: "bad_code" };
 }
 
 const isChallenge = (r) => r.status === 403 && (r.headers.get("cf-mitigated") || "").includes("challenge");
@@ -88,12 +102,13 @@ export async function loginTfa(account, tfaKey, tfaCode) {
       body: JSON.stringify({ tfaKey, tfaCode }),
       signal: AbortSignal.timeout(30000),
     });
-  } catch (err) {
-    throw new ApiError("network", `${TFA_URL} (${err.message})`);
+  } catch {
+    return { ok: false, error: "bambu_unreachable" };
   }
   // bambulab.com sits behind a Cloudflare challenge that only real browsers
   // pass: the two-factor step then cannot be done from a server.
   if (isChallenge(r)) return { ok: false, error: "tfa_blocked" };
+  if (r.status === 429 || r.status >= 500) return { ok: false, error: "bambu_unavailable" };
   if (!r.ok) return { ok: false, error: "bad_code" };
   const cookies = typeof r.headers.getSetCookie === "function" ? r.headers.getSetCookie() : [];
   const token = cookies.map((c) => /^token=([^;]+)/.exec(c)).find(Boolean)?.[1];
@@ -106,7 +121,13 @@ export async function loginTfa(account, tfaKey, tfaCode) {
 
 /* Fallback: a token pasted by hand (the "token" cookie of makerworld.com). */
 export async function useToken(token) {
-  const me = await getJson(`${API}/user-service/my/profile`, { token });
+  let me;
+  try {
+    me = await getJson(`${API}/user-service/my/profile`, { token });
+  } catch (err) {
+    return why(err, "bad_token");
+  }
+  if (!me || !(me.uid || me.uidStr)) return { ok: false, error: "bad_token" };
   return keep(me.name || String(me.uid || ""), { accessToken: token });
 }
 

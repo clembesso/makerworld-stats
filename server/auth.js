@@ -73,13 +73,22 @@ const attrs = (secure) => `Path=/; HttpOnly; SameSite=Strict${secure ? "; Secure
 export const sessionCookie = (value, secure) => `${COOKIE}=${value}; Max-Age=${DAYS * 86400}; ${attrs(secure)}`;
 export const clearCookie = (secure) => `${COOKIE}=; Max-Age=0; ${attrs(secure)}`;
 
-/* At most 10 password or code attempts per address per 10 minutes. */
+/* At most 10 password or code attempts per address per 10 minutes, and 100
+   in all: even if the addresses are wrong (a proxy without TRUST_PROXY, or
+   forged ones), nobody can try passwords at speed. */
 const attempts = new Map();
-export function throttle(ip, max = 10, windowMs = 600000) {
-  const now = Date.now();
-  const list = (attempts.get(ip) || []).filter((t) => now - t < windowMs);
+const ALL = "*all*";
+function count(key, now, windowMs) {
+  const list = (attempts.get(key) || []).filter((t) => now - t < windowMs);
   list.push(now);
-  attempts.set(ip, list);
-  if (attempts.size > 1000) for (const [k, v] of attempts) if (now - v.at(-1) >= windowMs) attempts.delete(k);
-  return list.length <= max;
+  attempts.set(key, list);
+  return list.length;
 }
+export function throttle(ip, max = 10, windowMs = 600000, maxAll = 100) {
+  const now = Date.now();
+  if (attempts.size > 1000) for (const [k, v] of attempts) if (now - v.at(-1) >= windowMs) attempts.delete(k);
+  const mine = count(String(ip), now, windowMs);
+  const all = count(ALL, now, windowMs);
+  return mine <= max && all <= maxAll;
+}
+export const resetThrottle = () => attempts.clear();

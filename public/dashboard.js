@@ -21,6 +21,7 @@ let SET = null;          // settings
 let P = null;            // prepared data
 let LAST = null;         // result of the latest snapshot request
 let FC = null;           // forecast of the next card
+let ZONE;                // the server's time zone: days are cut there
 const STATE = { range: 30, sort: { key: "d1", dir: -1 }, evoOff: new Set() };
 
 /* ── language ─────────────────────────────────────────────────────────── */
@@ -42,7 +43,7 @@ const modelUrl = (id, slug) => `https://makerworld.com/${T.mw}/models/${id}${slu
 function prepare(state, days) {
   const latest = state.latest;
   const bills = (state.bills || []).map(([t, k, v, design, inst]) => ({
-    t, k, v: +v, design: design ? String(design) : "", inst: inst ? String(inst) : "", day: localDay(billDate(t)),
+    t, k, v: +v, design: design ? String(design) : "", inst: inst ? String(inst) : "", day: localDay(billDate(t), ZONE),
   })).sort((a, b) => (a.t < b.t ? -1 : 1));
   const billSum = +bills.reduce((s, b) => s + b.v, 0).toFixed(2);
   // The profile gives a rounded balance; the history adds up to the exact one.
@@ -58,12 +59,13 @@ function prepare(state, days) {
     instances: latest.instances.map((i) => ({ id: i.id, design: i.designId, title: i.title || "", print: i.printCount || 0 })),
     days, dayKeys: Object.keys(days).sort(),
     titles: state.titles || {}, points: state.points || {},
-    today: localDay(new Date()),
+    today: localDay(new Date(), ZONE),
   };
 }
 
 async function loadAndRender() {
-  const { settings, state, days } = await api("api/data");
+  const { settings, state, days, timeZone } = await api("api/data");
+  ZONE = timeZone || undefined;
   const before = SET?.lang;
   SET = normalize(settings);
   if (SET.lang !== before) applyLang();

@@ -1,6 +1,6 @@
 /*
  * One reading of the account: public counters + points history. Run every day
- * at 12:00 (server time zone) and on demand from the dashboard; re-running the
+ * at 12:00 in the time zone `timeZone` (default: the process's, i.e. TZ) and on demand from the dashboard; re-running the
  * same day refreshes that day's snapshot.
  *
  * `createSnapshot(store, { refresh })` works with any storage that has the
@@ -27,14 +27,29 @@ export function nextInstances(inst, day, full) {
   };
 }
 
-async function readBills(client, known) {
+/* Full identity of a history line, to the second. A reward that arrives
+   while the pages are read pushes every line down by one: the last line of a
+   page then comes back first on the next page. The same line read twice in
+   one run is that shift, not a second reward. */
+export const hitKey = (h) => {
+  const d = h.designRewardV2 || {}, i = h.instanceRewardV2 || {};
+  return [h.type, h.pointTime, h.createTime, h.pointChangeRegular, h.pointChangeExclusive, h.pointChange,
+    d.id, d.earningTime, i.designId, i.instanceId, i.earningTime].join("|");
+};
+
+export async function readBills(client, known) {
   const newest = known.length ? known[0][0] : "";
-  let fresh = [];
+  const fresh = [], seen = new Set();
   for (let offset = 0; offset < 20000; offset += 50) {
     const page = await client.bills(offset);
-    const rows = (page.hits || []).map(compactBill);
-    fresh = fresh.concat(rows);
-    if (!rows.length || offset + 50 >= (page.total || 0) || (newest && rows.at(-1)[0] < newest)) break;
+    const hits = page.hits || [];
+    for (const h of hits) {
+      const k = hitKey(h);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      fresh.push(compactBill(h));
+    }
+    if (!hits.length || offset + 50 >= (page.total || 0) || (newest && compactBill(hits.at(-1))[0] < newest)) break;
   }
   return mergeBills(known, fresh);
 }
@@ -70,15 +85,16 @@ async function creditExchanges(store, state, bills) {
 }
 
 /* One reading at a time per store: concurrent callers share the same run. */
-export function createSnapshot(store, { refresh = async () => false } = {}) {
+export function createSnapshot(store, { refresh = async () => false, timeZone } = {}) {
   let running = null;
   return function run(opts) {
     if (!running) {
       running = (async () => {
-        const first = await doRun(store, opts);
+        const o = { timeZone, ...opts };
+        const first = await doRun(store, o);
         // Expired access token: try the refresh token once, then read again.
         const expired = first.error === "not_logged_in" || first.points === "not_logged_in";
-        if (expired && await refresh()) return doRun(store, opts);
+        if (expired && await refresh().catch(() => false)) return doRun(store, o);
         return first;
       })().finally(() => { running = null; });
     }
@@ -88,7 +104,7 @@ export function createSnapshot(store, { refresh = async () => false } = {}) {
 
 export const runSnapshot = createSnapshot(fileStore, { refresh: refreshAccess });
 
-async function doRun(store, { now = Date.now() } = {}) {
+async function doRun(store, { now = Date.now(), timeZone } = {}) {
   const nowSec = Math.floor(now / 1000);
   let state = await store.loadState();
   try {
@@ -121,7 +137,7 @@ async function doRun(store, { now = Date.now() } = {}) {
     state = state || { uid, bills: [], titles: {}, points: {}, inst: null, exchangeMark: null };
     state.uid = uid;
 
-    const day = localDay(new Date(now));
+    const day = localDay(new Date(now), timeZone);
     const full = Object.fromEntries(instances.map((i) => [String(i.id), [i.downloadCount || 0, i.printCount || 0]]));
     const { ic, inst } = nextInstances(state.inst, day, full);
     state.inst = inst;
@@ -162,7 +178,10 @@ async function doRun(store, { now = Date.now() } = {}) {
     return { ok: true, uid, points: status };
   } catch (err) {
     const code = err instanceof ApiError ? err.code : "internal";
-    if (state) { state.lastRun = { t: nowSec, ok: false, code }; await store.saveState(state); }
+    if (state) {
+      state.lastRun = { t: nowSec, ok: false, code };
+      await store.saveState(state).catch(() => {});   // full disk etc.: still answer
+    }
     return { ok: false, error: code, detail: String(err.message || err).slice(0, 200) };
   }
 }

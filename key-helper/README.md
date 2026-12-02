@@ -1,10 +1,12 @@
 # MakerWorld Stats key helper
 
-A tiny browser extension that copies your **MakerWorld access key** (the `token` cookie of makerworld.com) to the clipboard in one click, so you can connect your self-hosted [MakerWorld Stats](../README.md) without opening the developer tools. It is the easy way for accounts with two-factor authentication or created with Google or Apple.
+A tiny browser extension that connects your self-hosted [MakerWorld Stats](../README.md) with your **MakerWorld access key** (the `token` cookie of makerworld.com) in one click, without the developer tools. It is the easy way for accounts with two-factor authentication or created with Google or Apple.
 
-- Reads one cookie (`token` on makerworld.com) when you click the button, and copies it to the clipboard.
-- Never shows, stores or sends the key anywhere.
-- Permissions: `cookies` and `clipboardWrite`, on `https://makerworld.com/*` only.
+- You open your site's connection page and click the extension's icon. It shows the page's address, then puts the key **directly into that page**, which connects.
+- **Nothing goes through the clipboard**, so the key is not left there for other apps.
+- It reads one cookie (`token` on makerworld.com), only when you click. It never shows, stores or sends the key anywhere else.
+- It only fills a page that declares itself a MakerWorld Stats connection page. It refuses plain-HTTP pages outside your home network (the key would travel unencrypted).
+- Permissions: `cookies` on `https://makerworld.com/*`, and `activeTab` + `scripting` (the current tab, only after you click the icon).
 - English and French.
 
 ## Install
@@ -21,9 +23,9 @@ A tiny browser extension that copies your **MakerWorld access key** (the `token`
 ## Use
 
 1. Log in on makerworld.com in the same browser.
-2. Click the extension's icon, then **Copy my access key**.
-3. On your MakerWorld Stats site, open the connection page (Settings → **Connect another account**), unfold **Or paste an access key**, paste and click **Use this key**.
+2. On your MakerWorld Stats site, open the connection page (Settings → **Connect another account**).
+3. Click the extension's icon, check the address it shows, then click **Connect this page**.
 
-The popup tells you when the key stops working (about 3 months). After that, copy it again and paste it again.
+The popup tells you when the key stops working (about 3 months). After that, do it again.
 
-Keep the key secret: it gives access to your Bambu Lab account. Only paste it into a site you host yourself. To clear it from the clipboard, copy something else.
+The key gives access to your Bambu Lab account: only use the helper on a site you host yourself.

@@ -4,8 +4,12 @@
  *   settings.json   user settings (see public/lib/settings.js)
  *   state.json      { uid, bills, titles, points, latest, inst, exchangeMark, lastRun }
  *   days.json       { "YYYY-MM-DD": { t, p, d, ic } }   one snapshot per day
- *   secrets.json    page password hash, session key, MakerWorld token (mode 600)
+ *   secrets.json    page password hash, session key, MakerWorld token,
+ *                   encrypted (AES-256-GCM) and readable by its owner only
+ *   secret.key      the encryption key, unless SECRET_KEY or SECRET_KEY_FILE
+ *                   gives it from outside the data folder (better)
  */
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile, chmod } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { normalize } from "../public/lib/settings.js";
@@ -45,8 +49,66 @@ export const saveState = (s) => writeJson("state.json", s);
 export const loadDays = () => readJson("days.json", {});
 export const saveDays = (d) => writeJson("days.json", d);
 
-export const loadSecrets = () => readJson("secrets.json", {});
-export const saveSecrets = (s) => writeJson("secrets.json", s, 0o600);
+/* ── secrets, encrypted at rest ──────────────────────────────────────────
+   Someone who copies secrets.json alone (a backup, a shared folder) cannot
+   read the MakerWorld token. Keep the key elsewhere (SECRET_KEY or
+   SECRET_KEY_FILE) so that the data folder alone is not enough either. */
+let keyPromise = null;
+function secretKey() {
+  keyPromise ||= (async () => {
+    let raw = process.env.SECRET_KEY || "";
+    if (!raw && process.env.SECRET_KEY_FILE) raw = (await readFile(process.env.SECRET_KEY_FILE, "utf8")).trim();
+    if (!raw) {
+      const file = join(DATA_DIR, "secret.key");
+      try {
+        raw = (await readFile(file, "utf8")).trim();
+      } catch (err) {
+        if (err.code !== "ENOENT") throw err;
+        raw = randomBytes(32).toString("hex");
+        await mkdir(DATA_DIR, { recursive: true });
+        await writeFile(file, raw + "\n", { mode: 0o600, flag: "wx" }).catch(async (e) => {
+          if (e.code !== "EEXIST") throw e;
+          raw = (await readFile(file, "utf8")).trim();   // created meanwhile
+        });
+      }
+    }
+    if (raw.length < 16) throw new Error("SECRET_KEY must be at least 16 characters");
+    return createHash("sha256").update(raw).digest();
+  })();
+  keyPromise.catch(() => { keyPromise = null; });
+  return keyPromise;
+}
+
+export async function seal(value) {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", await secretKey(), iv);
+  const body = Buffer.concat([c.update(JSON.stringify(value), "utf8"), c.final()]);
+  return { v: 1, alg: "aes-256-gcm", data: Buffer.concat([iv, c.getAuthTag(), body]).toString("base64") };
+}
+
+export async function unseal(box) {
+  const buf = Buffer.from(box.data, "base64");
+  const d = createDecipheriv("aes-256-gcm", await secretKey(), buf.subarray(0, 12));
+  d.setAuthTag(buf.subarray(12, 28));
+  try {
+    return JSON.parse(Buffer.concat([d.update(buf.subarray(28)), d.final()]).toString("utf8"));
+  } catch {
+    throw new Error("secrets.json cannot be decrypted: wrong SECRET_KEY or secret.key");
+  }
+}
+
+export async function loadSecrets() {
+  const raw = await readJson("secrets.json", {});
+  return raw && raw.alg === "aes-256-gcm" ? unseal(raw) : raw || {};
+}
+export const saveSecrets = async (s) => writeJson("secrets.json", await seal(s), 0o600);
+
+/* Files written by older versions kept the secrets in clear: encrypt them. */
+export async function sealOldSecrets() {
+  const raw = await readJson("secrets.json", null);
+  if (raw && raw.alg !== "aes-256-gcm") { await saveSecrets(raw); return true; }
+  return false;
+}
 
 /* Forget the account's data (settings and secrets are kept). */
 export async function clearData() {

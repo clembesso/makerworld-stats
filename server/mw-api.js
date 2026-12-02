@@ -9,9 +9,10 @@ export const API = "https://api.bambulab.com/v1";
 const UA = "Mozilla/5.0 (compatible; makerworld-stats-selfhosted/1.0)";
 
 export class ApiError extends Error {
-  constructor(code, detail = "") {
+  constructor(code, detail = "", status = 0) {
     super(code + (detail ? `: ${detail}` : ""));
-    this.code = code;   // "not_logged_in" | "http" | "network"
+    this.code = code;   // "not_logged_in" | "rejected" | "unavailable" | "http" | "network"
+    this.status = status;
   }
 }
 
@@ -25,9 +26,17 @@ export async function getJson(url, { token, method = "GET", body } = {}) {
   } catch (err) {
     throw new ApiError("network", `${url.split("?")[0]} (${err.message})`);
   }
-  if (r.status === 401 || r.status === 403) throw new ApiError("not_logged_in", url.split("?")[0]);
-  if (!r.ok) throw new ApiError("http", `${r.status} on ${url.split("?")[0]}`);
-  return r.json();
+  const where = url.split("?")[0];
+  if (r.status === 401 || r.status === 403) throw new ApiError("not_logged_in", where, r.status);
+  // Bambu Lab's side is down or busy: say so, never "wrong password".
+  if (r.status === 429 || r.status >= 500) throw new ApiError("unavailable", `${r.status} on ${where}`, r.status);
+  if (r.status >= 400) throw new ApiError("rejected", `${r.status} on ${where}`, r.status);
+  if (!r.ok) throw new ApiError("http", `${r.status} on ${where}`, r.status);
+  try {
+    return await r.json();
+  } catch {
+    throw new ApiError("http", `not JSON on ${where}`, r.status);
+  }
 }
 
 export function createClient(token) {

@@ -11,8 +11,21 @@ const TYPES = {
   exchange: "x", boost_exchange_point: "b",
 };
 
-/* ── dates (YYYY-MM-DD strings, local time zone of the browser) ─────────── */
-export const localDay = (date) => date.toLocaleDateString("sv-SE");
+/* ── dates (YYYY-MM-DD strings) ───────────────────────────────────────────
+   One time zone for everything: the server's (TZ), which also sets the hour
+   of the daily snapshot. The page gets it from the server, so a browser in
+   another zone shows the same days. Without a zone: the local one. */
+const dayFormats = new Map();
+export function localDay(date, timeZone) {
+  const key = timeZone || "";
+  if (!dayFormats.has(key)) {
+    let f;
+    try { f = new Intl.DateTimeFormat("sv-SE", { timeZone: timeZone || undefined, year: "numeric", month: "2-digit", day: "2-digit" }); }
+    catch { f = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }); }
+    dayFormats.set(key, f);
+  }
+  return dayFormats.get(key).format(date);
+}
 export const billDate = (t) => new Date(t.replace(" ", "T") + ":00Z");
 export const dOf = (s) => new Date(s + "T12:00:00Z");
 export const addDays = (s, n) => new Date(dOf(s).getTime() + n * DAY_MS).toISOString().slice(0, 10);

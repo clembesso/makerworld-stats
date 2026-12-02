@@ -1,6 +1,6 @@
 {
   "name": "makerworld-stats",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "repository": "github:clembesso/makerworld-stats",
@@ -13,10 +13,11 @@
     "./settings": "./public/lib/settings.js",
     "./package.json": "./package.json"
   },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=20.12" },
   "scripts": {
-    "start": "node server/index.js",
-    "demo": "DEMO=1 DATA_DIR=./data-demo PORT=8090 node server/index.js",
+    "start": "node server/start.js",
+    "demo": "node server/start-demo.js",
+    "reset-password": "node server/reset-password.js",
     "test": "node --test test/*.test.js",
     "lint": "eslint .",
     "notify-test": "node -e \"import('./server/notify.js').then(m => m.send('Test: alerts work.')).then(ok => console.log(ok ? 'sent' : 'NOTIFY_URL is not set'))\""

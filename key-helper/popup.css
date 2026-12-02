@@ -4,6 +4,9 @@ h1{font-size:16px;margin:0 0 6px;letter-spacing:-.01em}
 p{margin:0 0 12px;color:#5f6d85;font-size:13px}
 button{width:100%;min-height:42px;border:0;border-radius:12px;background:#8b5cf6;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 button:hover{background:#7340e8}
+button:disabled{background:#b9a6ef;cursor:default}
+.where{font-weight:600;color:#0f1a2e;word-break:break-all}
+.caution{color:#b35c00}
 button:focus-visible{outline:3px solid #00c4b0;outline-offset:2px}
 #status{margin:12px 0;color:#0f1a2e;min-height:1em}
 #status.ok{color:#0e9a50}
