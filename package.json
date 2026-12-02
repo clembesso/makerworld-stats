@@ -11,7 +11,8 @@
     "start": "node server/index.js",
     "demo": "DEMO=1 DATA_DIR=./data-demo PORT=8090 node server/index.js",
     "test": "node --test test/*.test.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "notify-test": "node -e \"import('./server/notify.js').then(m => m.send('Test: alerts work.')).then(ok => console.log(ok ? 'sent' : 'NOTIFY_URL is not set'))\""
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

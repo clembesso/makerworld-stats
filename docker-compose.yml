@@ -12,6 +12,9 @@ services:
       # Optional: fixed page password. Leave empty to choose it at first start
       # with the setup code printed by `docker compose logs`.
       DASHBOARD_PASSWORD: ""
+      # Optional: alert when the daily snapshot fails (ntfy, Discord, Slack...).
+      # See "Alerts" in the README. Example: https://ntfy.sh/my-long-random-topic
+      NOTIFY_URL: ""
     volumes:
       - mws-data:/data
 

@@ -9,6 +9,8 @@
  *   COOKIE_SECURE        "1" to force Secure cookies (set automatically behind
  *                        an HTTPS proxy that sends X-Forwarded-Proto)
  *   TRUST_PROXY          "1" behind a reverse proxy (attempt limits per client)
+ *   NOTIFY_URL           optional alert when the daily snapshot fails (ntfy,
+ *                        Discord or Slack webhook, any plain-text POST URL)
  *   DEMO                 "1" for an invented account, without password (try-out
  *                        and screenshots only, on an empty DATA_DIR)
  */
@@ -17,7 +19,8 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize as normPath, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localDay } from "../public/lib/core.js";
-import { clearData, loadDays, loadSecrets, loadSettings, loadState, saveSettings, DATA_DIR } from "./store.js";
+import { clearData, loadDays, loadSecrets, loadSettings, loadState, saveSettings, saveState, DATA_DIR } from "./store.js";
+import { alertFor, send as notify } from "./notify.js";
 import { runSnapshot } from "./snapshot.js";
 import { seedDemo } from "./demo.js";
 import { forget, loginCode, loginPassword, loginTfa, useToken } from "./bambu-auth.js";
@@ -206,6 +209,18 @@ function msToNextNoon(now = new Date()) {
 async function daily() {
   const r = await runSnapshot();
   log("daily snapshot:", r.ok ? `ok (points ${r.points})` : `failed (${r.error})`);
+  if (!process.env.NOTIFY_URL) return;
+  try {
+    const state = await loadState();
+    if (!state) return; // nothing set up yet
+    const { message, reported } = alertFor(r, state?.alerted ?? null, (await loadSettings()).lang);
+    if (!message) return;
+    await notify(message);
+    log("alert sent:", message);
+    await saveState({ ...(await loadState()), alerted: reported });
+  } catch (err) {
+    log("alert not sent:", err.message);
+  }
 }
 
 function schedule() {

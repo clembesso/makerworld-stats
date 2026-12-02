@@ -174,7 +174,22 @@ Environment variables:
 | `DASHBOARD_PASSWORD` | none | fixed page password (otherwise chosen at first start) |
 | `COOKIE_SECURE` | automatic | `1` to force Secure cookies |
 | `TRUST_PROXY` | off | `1` behind a reverse proxy, so attempt limits apply per visitor |
+| `NOTIFY_URL` | none | alert when the daily snapshot fails, see [Alerts](#alerts) |
 | `DEMO` | off | `1` for the invented demo account (see [Development](#development)) |
+
+### Alerts
+
+If the MakerWorld sign-in expires, the daily snapshot stops and the gaps cannot be filled afterwards. Set `NOTIFY_URL` to be told the same day: one message when a problem starts, one when it is solved, in the page language.
+
+| Service | `NOTIFY_URL` |
+|---|---|
+| [ntfy](https://ntfy.sh) (phone app, free) | `https://ntfy.sh/<a-long-random-topic-name>` or your own ntfy server |
+| Discord | the channel's webhook URL |
+| Slack | the incoming webhook URL |
+| Gotify | `https://<your server>/message?token=<app token>` |
+| anything else | any URL that accepts a plain-text POST |
+
+Check it with `NOTIFY_URL=... npm run notify-test` (or `docker compose exec makerworld-stats node -e "import('./server/notify.js').then(m => m.send('Test'))"`).
 
 ## Putting it on the internet
 
