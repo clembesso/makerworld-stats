@@ -17,6 +17,15 @@ services:
       NOTIFY_URL: ""
     volumes:
       - mws-data:/data
+    # The app only writes to /data: everything else is read-only, and the
+    # process gets no extra privilege.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   mws-data:

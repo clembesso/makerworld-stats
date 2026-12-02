@@ -1,13 +1,13 @@
 /* Connect the MakerWorld (Bambu Lab) account to this server. */
 import { api } from "./lib/client.js";
 import { strings } from "./lib/i18n.js";
-import { $ } from "./lib/ui.js";
+import { $, errorText } from "./lib/ui.js";
 
 let T = strings("en");
 let account = "";
 
 const done = () => { location.href = "./"; };
-const fail = (id, err) => { $(id).textContent = T.errors[err.code || err.error] || T.errors.generic; };
+const fail = (id, err) => { $(id).textContent = err.error ? T.errors[err.error] || T.errors.generic : errorText(T, err); };
 
 async function attempt(id, call) {
   $(id).textContent = "";
@@ -61,7 +61,13 @@ $("tokenForm").addEventListener("submit", (e) => {
 });
 
 (async () => {
-  const st = await api("api/status");
+  let st;
+  try {
+    st = await api("api/status");
+  } catch (err) {
+    $("loginMsg").textContent = errorText(T, err);   // server unreachable: say so
+    return;
+  }
   if (!st.signedIn) { location.href = "login.html"; return; }
   T = strings(st.lang || "en");
   document.documentElement.lang = st.lang || "en";

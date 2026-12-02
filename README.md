@@ -264,10 +264,12 @@ The volume is named after the folder that holds `docker-compose.yml` (`<folder>_
 - `secrets.json` is **encrypted** (AES-256-GCM), so a copy of that file alone does not reveal the access key. By default the key is `secret.key` in the same folder, which protects against a leaked file but not against someone who has the whole folder: for that, give the key with `SECRET_KEY` or `SECRET_KEY_FILE` from outside the data folder (a Docker secret, your process manager). Files from older versions are encrypted at the first start.
 - The access key gives access to your Bambu Lab account. Keep the data folder and your backups private.
 - If Bambu Lab's service is down or unreachable, the page says so, and does not report a wrong password.
+- The data folder and every file in it are readable by the server's user only (700/600). The Docker setup runs as a non-root user, on a read-only file system except `/data`, with no Linux capabilities.
 - The page password is stored as a scrypt hash. Sessions are signed cookies (HttpOnly, SameSite=Strict, 30 days).
 - Password, code and access-key attempts are limited to 10 per 10 minutes per address, and 100 in all.
 - Visitors who are not signed in only learn whether the page is set up.
-- The pages use a strict Content-Security-Policy: no external scripts, fonts or trackers. The only outside resources are your model pictures from MakerWorld's image servers.
+- GitHub Actions are pinned to exact commits and kept up to date by Dependabot; the Docker image is built by GitHub from the tagged code.
+- The pages use a strict Content-Security-Policy, cannot be framed, and get HSTS behind an HTTPS proxy: no external scripts, fonts or trackers. The only outside resources are your model pictures from MakerWorld's image servers.
 
 ## Disclaimer
 

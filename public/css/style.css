@@ -265,6 +265,7 @@ input[type=date].field{width:auto;min-width:160px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}
 .saved{color:#0e9a50;font-size:13px}
+.saved.err{color:#c4245f}
 
 /* ── THEME "pastel per card": light page, each card tinted with its neon
    accent, neon figures darkened to stay legible ── */

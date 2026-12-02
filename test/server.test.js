@@ -30,7 +30,10 @@ const post = (path, body, cookie) => fetch(base + path, { method: "POST", header
 
 test("pages are served, private API needs the password", async () => {
   assert.equal((await fetch(base + "/")).status, 200);
-  assert.match((await fetch(base + "/login.html")).headers.get("content-security-policy"), /default-src 'self'/);
+  const page = await fetch(base + "/login.html");
+  assert.match(page.headers.get("content-security-policy"), /default-src 'self'; object-src 'none'/);
+  assert.equal(page.headers.get("x-frame-options"), "DENY");
+  assert.equal(page.headers.get("strict-transport-security"), null);   // plain HTTP: no HSTS
   assert.equal((await fetch(base + "/..%2Fpackage.json")).status, 404);
   assert.equal((await fetch(base + "/..%5Cpackage.json")).status, 404);
   assert.equal((await fetch(base + "/api/data")).status, 401);
@@ -69,7 +72,10 @@ test("first-start setup, then sign-in with the chosen password", async () => {
   const secrets = await readFile(join(dir, "secrets.json"), "utf8");
   assert.ok(!secrets.includes("longenough"));
   assert.ok(!secrets.includes("sessionKey"), "encrypted");
-  if (process.platform !== "win32") assert.equal((await stat(join(dir, "secrets.json"))).mode & 0o777, 0o600);
+  if (process.platform !== "win32") {
+    for (const f of ["secrets.json", "settings.json", "secret.key"]) assert.equal((await stat(join(dir, f))).mode & 0o777, 0o600, f);
+    assert.equal((await stat(dir)).mode & 0o777, 0o700);
+  }
 
   // Forged cookie is refused.
   assert.equal((await fetch(base + "/api/data", { headers: { Cookie: cookie.replace(/.$/, (c) => (c === "a" ? "b" : "a")) } })).status, 401);

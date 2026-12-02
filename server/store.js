@@ -27,10 +27,11 @@ async function readJson(name, fallback) {
 
 // One write at a time per file, through a temporary file then a rename.
 const queues = new Map();
-function writeJson(name, value, mode = 0o644) {
+// Every file is readable by the server's user only: the history is private too.
+function writeJson(name, value, mode = 0o600) {
   const prev = queues.get(name) || Promise.resolve();
   const next = prev.catch(() => {}).then(async () => {
-    await mkdir(DATA_DIR, { recursive: true });
+    await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
     const tmp = join(DATA_DIR, `.${name}.${process.pid}.tmp`);
     await writeFile(tmp, JSON.stringify(value), { mode });
     await chmod(tmp, mode);
@@ -65,7 +66,7 @@ function secretKey() {
       } catch (err) {
         if (err.code !== "ENOENT") throw err;
         raw = randomBytes(32).toString("hex");
-        await mkdir(DATA_DIR, { recursive: true });
+        await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
         await writeFile(file, raw + "\n", { mode: 0o600, flag: "wx" }).catch(async (e) => {
           if (e.code !== "EEXIST") throw e;
           raw = (await readFile(file, "utf8")).trim();   // created meanwhile
@@ -102,6 +103,12 @@ export async function loadSecrets() {
   return raw && raw.alg === "aes-256-gcm" ? unseal(raw) : raw || {};
 }
 export const saveSecrets = async (s) => writeJson("secrets.json", await seal(s), 0o600);
+
+/* Folders created by older versions were readable by other users. */
+export async function lockDataDir() {
+  await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") await chmod(DATA_DIR, 0o700).catch(() => {});
+}
 
 /* Files written by older versions kept the secrets in clear: encrypt them. */
 export async function sealOldSecrets() {

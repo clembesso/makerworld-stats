@@ -23,7 +23,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize as normPath, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localDay } from "../public/lib/core.js";
-import { clearData, loadDays, loadSecrets, loadSettings, loadState, saveSettings, saveState, sealOldSecrets, DATA_DIR } from "./store.js";
+import { clearData, loadDays, loadSecrets, loadSettings, loadState, saveSettings, saveState, sealOldSecrets, lockDataDir, DATA_DIR } from "./store.js";
 import { alertFor, send as notify } from "./notify.js";
 import { runSnapshot } from "./snapshot.js";
 import { seedDemo } from "./demo.js";
@@ -38,10 +38,12 @@ const MAX_BODY = 200_000;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon" };
 const SECURITY = {
-  "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "Content-Security-Policy": "default-src 'self'; object-src 'none'; img-src 'self' https: data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
 };
 const DEMO = process.env.DEMO === "1";
 const signedIn = (req, secrets) => DEMO || readSession(req, secrets);
@@ -56,7 +58,9 @@ process.on("uncaughtException", (err) => log("unexpected error (kept running):",
 function send(res, status, body, headers = {}) {
   if (res.headersSent || res.destroyed) return;
   const isJson = typeof body !== "string" && !Buffer.isBuffer(body);
-  res.writeHead(status, { ...SECURITY, "Cache-Control": "no-store",
+  // HTTPS through a proxy: browsers keep using HTTPS for a year.
+  const hsts = res.req && secure(res.req) ? { "Strict-Transport-Security": "max-age=31536000" } : {};
+  res.writeHead(status, { ...SECURITY, ...hsts, "Cache-Control": "no-store",
     "Content-Type": isJson ? "application/json; charset=utf-8" : headers["Content-Type"] || "text/plain; charset=utf-8", ...headers });
   res.end(isJson ? JSON.stringify(body) : body);
 }
@@ -264,6 +268,7 @@ try {
     await seedDemo();
     log("DEMO mode: invented account, no page password. Do not use with real data.");
   } else {
+    await lockDataDir();
     if (await sealOldSecrets()) log("secrets.json is now encrypted.");
     setupCode = await ensureSetup();
   }

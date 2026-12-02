@@ -23,11 +23,26 @@ jobs:
           - os: macos-latest
             node: 22
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm test
+
+  container:
+    # The image must run as in docker-compose.yml: read-only, no privileges.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: docker build -t mws-test .
+      - run: |
+          docker run -d --name mws --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -v mws-data:/data -p 8080:8080 mws-test
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/api/status && break; sleep 1; done
+          curl -fsS http://localhost:8080/api/status | grep -q '"setUp":false'
+          docker logs mws | grep -q "setup code"
+          docker exec mws sh -c 'stat -c "%a %n" /data /data/*'
+          test "$(docker exec mws stat -c %a /data/secrets.json)" = 600

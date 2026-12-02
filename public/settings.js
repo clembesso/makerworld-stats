@@ -2,7 +2,7 @@
 import { DEFAULTS, normalize } from "./lib/settings.js";
 import { strings } from "./lib/i18n.js";
 import { api } from "./lib/client.js";
-import { $, el } from "./lib/ui.js";
+import { $, el, errorText } from "./lib/ui.js";
 
 let T = strings("en");
 let printers = [];
@@ -62,7 +62,24 @@ $("lang").addEventListener("change", () => applyLang($("lang").value));
 $("add").addEventListener("click", () => { printers.push({ name: "", price: 0, url: "" }); drawPrinters(); });
 $("resetPrinters").addEventListener("click", () => { printers = DEFAULTS.printers.map((p) => ({ ...p })); drawPrinters(); });
 
-$("form").addEventListener("submit", async (e) => {
+/* Every button reports a failure next to it instead of failing silently. */
+function guarded(msgId, fn) {
+  return async (e) => {
+    const button = e?.submitter || e?.currentTarget;
+    if (button) button.disabled = true;
+    try {
+      await fn(e);
+    } catch (err) {
+      $(msgId).textContent = errorText(T, err);
+      $(msgId).classList.add("err");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+}
+const ok = (id, text) => { $(id).classList.remove("err"); $(id).textContent = text; };
+
+$("form").addEventListener("submit", guarded("saved", async (e) => {
   e.preventDefault();
   const saved = normalize(await api("api/settings", {
     lang: $("lang").value,
@@ -76,33 +93,33 @@ $("form").addEventListener("submit", async (e) => {
   }));
   fill(saved);
   applyLang(saved.lang);
-  $("saved").textContent = T.oSaved;
+  ok("saved", T.oSaved);
   setTimeout(() => { $("saved").textContent = ""; }, 2500);
-});
+}));
 
-$("export").addEventListener("click", async () => {
+$("export").addEventListener("click", guarded("saved", async () => {
   const blob = new Blob([JSON.stringify(await api("api/export"), null, 1)], { type: "application/json" });
   const a = el("a", { href: URL.createObjectURL(blob), download: `makerworld-stats-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
+}));
 
-$("clear").addEventListener("click", async () => {
+$("clear").addEventListener("click", guarded("cleared", async () => {
   if (!confirm(T.oClearConfirm)) return;
   await api("api/clear", {});
-  $("cleared").textContent = T.oCleared;
-});
+  ok("cleared", T.oCleared);
+}));
 
-$("disconnect").addEventListener("click", async () => {
+$("disconnect").addEventListener("click", guarded("cleared", async () => {
   if (!confirm(T.oDisconnectConfirm)) return;
   await api("api/mw/logout", {});
   STATUS = await api("api/status");
   showStatus();
-});
+}));
 
-(async () => {
+guarded("saved", async () => {
   const [s, status] = await Promise.all([api("api/settings"), api("api/status")]);
   STATUS = status;
   const settings = normalize(s);

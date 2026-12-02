@@ -1,7 +1,7 @@
 /* Page password: first-start setup or sign-in. */
 import { api, guessLang } from "./lib/client.js";
 import { strings } from "./lib/i18n.js";
-import { $ } from "./lib/ui.js";
+import { $, errorText } from "./lib/ui.js";
 
 let T = strings(guessLang());
 let setup = false;
@@ -27,14 +27,21 @@ $("form").addEventListener("submit", async (e) => {
     const st = await api("api/status");
     location.href = st.mw.connected ? "./" : "connect.html";
   } catch (err) {
-    $("msg").textContent = T.errors[err.code] || T.errors.generic;
+    $("msg").textContent = errorText(T, err);
   } finally {
     $("go").disabled = false;
   }
 });
 
 (async () => {
-  const st = await api("api/status");
+  let st;
+  try {
+    st = await api("api/status");
+  } catch (err) {
+    show();
+    $("msg").textContent = errorText(T, err);   // server unreachable: say so
+    return;
+  }
   if (st.lang) T = strings(st.lang);
   if (st.signedIn) { location.href = st.mw.connected ? "./" : "connect.html"; return; }
   setup = !st.setUp;

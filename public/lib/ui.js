@@ -18,6 +18,10 @@ export const el = (tag, attrs = {}, ...kids) => {
   return n;
 };
 
+/* Message for a failed call, in the page language. The sign-in redirect
+   needs none (the page is already leaving). */
+export const errorText = (T, err) => (err && err.message === "sign_in" ? "" : T.errors[err?.code] || T.errors.generic);
+
 export const svgEl = (tag, attrs = {}) => {
   const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
