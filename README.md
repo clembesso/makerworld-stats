@@ -14,6 +14,8 @@ MakerWorld shows your totals, but not how they move day by day, when you will re
 - **Profile evolution**: likes, favourites, prints and downloads over 7 days, 30 days, 90 days or everything.
 - **My models and profiles**: a sortable table of all your models, and the print profiles that moved.
 
+**[Try the online demo](https://clembesso.github.io/makerworld-stats/)** (invented account, nothing to install).
+
 One install = one MakerWorld account. English and French. No third-party service, no analytics, no tracking.
 
 ![Dashboard (demo account)](docs/dashboard.png)
@@ -279,11 +281,12 @@ public/lib/            shared code: calculations and forecasts, charts, strings 
 server/notify.js       alerts when the daily snapshot fails
 key-helper/            browser extension that copies the access key (see its README)
 docs/                  screenshots
+demo/                  online demo (GitHub Pages): build script and its host.js
 ```
 
 ### Running on another platform
 
-The snapshot and the pages do not depend on this server. `createSnapshot(store)` (`makerworld-stats/snapshot`) takes any storage that has the functions of `server/store.js`, for example a database in a cloud function. The pages call the API through `globalThis.MWS_HOST.api(path, body)` when a classic script sets it before them, so another site can bring its own sign-in and storage; `MWS_HOST.hide` removes the page parts it does not offer (`data-feature="account"`, `"clear"`). The author's own page runs this way on Firebase.
+The snapshot and the pages do not depend on this server. `createSnapshot(store)` (`makerworld-stats/snapshot`) takes any storage that has the functions of `server/store.js`, for example a database in a cloud function. The pages call the API through `globalThis.MWS_HOST.api(path, body)` when a classic script sets it before them, so another site can bring its own sign-in and storage; `MWS_HOST.hide` removes the page parts it does not offer (`data-feature="account"`, `"clear"`, `"signout"`, `"profile"`). The author's own page runs this way on Firebase.
 
 ## License
 
