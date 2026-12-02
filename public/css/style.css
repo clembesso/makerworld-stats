@@ -250,7 +250,20 @@ select.field{width:auto;min-width:160px}
 input[type=date].field{width:auto;min-width:160px}
 .printers{display:grid;gap:10px;margin-top:12px}
 .printers .p{display:grid;grid-template-columns:minmax(0,1.3fr) 120px minmax(0,1.6fr) auto;gap:10px;align-items:center}
-@media (max-width:760px){.printers .p{grid-template-columns:minmax(0,1fr) 110px}.printers .p .field.url{grid-column:1/-1}}
+.printers .p .btn.danger{width:44px;padding:0}
+@media (max-width:760px){
+  .printers .p{grid-template-columns:96px minmax(0,1fr) 44px;grid-template-areas:"n n d" "p u u";padding:12px;border-radius:16px;background:rgba(255,255,255,.55)}
+  .printers .p > :nth-child(1){grid-area:n;width:100%}
+  .printers .p > :nth-child(2){grid-area:p;width:100%}
+  .printers .p > :nth-child(3){grid-area:u}
+  .printers .p > :nth-child(4){grid-area:d}
+}
+/* First load: shown until the data or the welcome card appears. */
+.loading{display:flex;align-items:center;justify-content:center;gap:12px;min-height:40vh;color:var(--muted);font-size:15px}
+.loading[hidden]{display:none}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid color-mix(in srgb,var(--cyan) 25%,transparent);border-top-color:var(--cyan);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}
 .saved{color:#0e9a50;font-size:13px}
 
 /* ── THEME "pastel per card": light page, each card tinted with its neon

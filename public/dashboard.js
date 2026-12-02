@@ -69,6 +69,7 @@ async function loadAndRender() {
   if (SET.lang !== before) applyLang();
   if (!state || !state.latest || !Object.keys(days).length) return false;
   P = prepare(state, days);
+  $("loading").hidden = true;
   $("gate").hidden = true;
   $("app").hidden = false;
   render();
@@ -510,6 +511,7 @@ function renderInstances(p) {
 
 /* ── gate: no data yet ────────────────────────────────────────────────── */
 function showGate() {
+  $("loading").hidden = true;
   $("app").hidden = true;
   $("gate").hidden = false;
   $("asof").textContent = "";
@@ -526,14 +528,13 @@ async function refresh() {
   busy = true;
   $("refresh").disabled = true;
   $("refresh").textContent = T.refreshing;
-  if (!P) $("asof").textContent = T.loading;
   try {
     LAST = await api("api/refresh", {}).catch((err) => ({ ok: false, error: err.code || "network" }));
     if (!LAST.ok && offers("account") && (LAST.error === "not_connected" || LAST.error === "not_logged_in")) {
       location.href = "connect.html" + (LAST.error === "not_logged_in" ? "?expired=1" : "");
       return;
     }
-    if (!(await loadAndRender())) showGate();
+    if (!(await loadAndRender().catch((err) => { LAST = { ok: false, error: err.code || "network" }; return false; }))) showGate();
   } finally {
     busy = false;
     $("refresh").disabled = false;

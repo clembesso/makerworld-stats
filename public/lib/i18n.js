@@ -7,7 +7,7 @@ const en = {
   locale: "en-GB",
   mw: "en",
   title: "MakerWorld Stats",
-    loading: "Loading…",
+  loading: "Loading…",
   refreshing: "Refreshing…",
   profileLink: "MakerWorld profile ↗",
   settingsLink: "Settings",
@@ -213,7 +213,7 @@ const fr = {
   locale: "fr-FR",
   mw: "fr",
   title: "MakerWorld Stats",
-    loading: "Chargement…",
+  loading: "Chargement…",
   refreshing: "Actualisation…",
   profileLink: "Profil MakerWorld ↗",
   settingsLink: "Réglages",
@@ -404,4 +404,9 @@ const fr = {
 };
 
 export const STRINGS = { en, fr };
-export const strings = (lang) => STRINGS[lang] || en;
+/* A host (see client.js) can replace some sentences, e.g. where data is kept. */
+export const strings = (lang) => {
+  const base = STRINGS[lang] || en;
+  const extra = globalThis.MWS_HOST?.strings?.[lang];
+  return extra ? { ...base, ...extra } : base;
+};
