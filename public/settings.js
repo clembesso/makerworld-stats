@@ -50,6 +50,7 @@ function showStatus() {
 function fill(s) {
   $("lang").value = s.lang;
   $("paceDays").value = String(s.paceDays);
+  $("paceFrom").value = s.paceFrom;
   $("cardPoints").value = s.cardPoints;
   $("cardValue").value = s.cardValue;
   $("currency").value = s.currency;
@@ -66,6 +67,7 @@ $("form").addEventListener("submit", async (e) => {
   const saved = normalize(await api("api/settings", {
     lang: $("lang").value,
     paceDays: +$("paceDays").value,
+    paceFrom: $("paceFrom").value,
     cardPoints: +$("cardPoints").value,
     cardValue: +$("cardValue").value,
     currency: $("currency").value.trim().toUpperCase(),

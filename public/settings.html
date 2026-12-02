@@ -28,6 +28,11 @@
           <label for="paceDays" data-t="oPace"></label>
           <select id="paceDays" class="field"></select>
         </div>
+        <div class="line">
+          <label for="paceFrom" data-t="oPaceFrom"></label>
+          <input id="paceFrom" type="date" class="field">
+        </div>
+        <div class="help" data-t="oPaceFromHelp"></div>
       </div>
     </section>
 
@@ -62,7 +67,7 @@
     </div>
   </form>
 
-  <section class="card c-green">
+  <section class="card c-green" data-feature="account">
     <h2><span class="ico">◈</span><span data-t="oAccount"></span></h2>
     <div class="sub" id="account"></div>
     <div class="controls">
@@ -77,7 +82,7 @@
     <div class="sub" id="lastRun" style="margin-top:8px"></div>
     <div class="controls">
       <button type="button" class="btn ghost" id="export" data-t="oExport"></button>
-      <button type="button" class="btn danger" id="clear" data-t="oClear"></button>
+      <button type="button" class="btn danger" id="clear" data-t="oClear" data-feature="clear"></button>
       <span class="saved" id="cleared" role="status"></span>
     </div>
   </section>

@@ -127,7 +127,7 @@ From then on:
 
 The daily counters (likes, prints and downloads per model) start the day you install it. The recap, ranking and evolution charts fill in over the first days. The **points history is complete from day one**, because MakerWorld keeps it.
 
-The access key lasts about 3 months. When it expires, the dashboard sends you back to the connection page.
+The access key lasts about 3 months. When it expires, the daily counters are still recorded (they are public) and the dashboard warns you that the points are no longer read until you connect again. Set up [alerts](#alerts) to hear about it the same day.
 
 ## Where your data is stored
 
@@ -160,7 +160,7 @@ Settings → **Export as JSON** downloads everything except `secrets.json`. **De
 | Value of one gift card | 40 |
 | Currency | EUR |
 | Gift-card value already held | 0. It goes up by itself when a new exchange appears in your points history. |
-| Pace measured over | last 90 days |
+| Pace measured over | last 90 days, or from a date you choose (for example the day your models started to earn points) |
 | Target printers | Bambu Lab P2S Combo 599, X2D Combo AMS 749, P3C Combo 1149. Edit names, prices and links freely. |
 
 Environment variables:
@@ -179,7 +179,7 @@ Environment variables:
 
 ### Alerts
 
-If the MakerWorld sign-in expires, the daily snapshot stops and the gaps cannot be filled afterwards. Set `NOTIFY_URL` to be told the same day: one message when a problem starts, one when it is solved, in the page language.
+If the MakerWorld sign-in expires, the points stop being read until you connect again. Set `NOTIFY_URL` to be told the same day: one message when a problem starts, one when it is solved, in the page language.
 
 | Service | `NOTIFY_URL` |
 |---|---|
@@ -228,7 +228,7 @@ The volume is named after the folder that holds `docker-compose.yml` (`<folder>_
 
 **"Code not accepted" or "two-factor authentication" when connecting.** Your account uses two-factor authentication: use the access key (see [First start](#first-start)).
 
-**The dashboard sends me back to the connection page.** The access key has expired (after about 3 months) or was revoked when you logged out of MakerWorld everywhere. Connect again.
+**The dashboard says the points are no longer read.** The access key has expired (after about 3 months) or was revoked when you logged out of MakerWorld everywhere. Connect again in Settings: the points history is caught up in full, and the daily counters were recorded meanwhile.
 
 **The gift-card date jumps from one day to the next.** It is a forecast built from your recent earnings, redrawn at each snapshot. The range "8 cases out of 10" says how sure it is.
 
@@ -276,9 +276,14 @@ server/store.js        JSON files in DATA_DIR
 server/demo.js         invented account for DEMO=1
 public/                pages: dashboard, settings, sign-in, account connection
 public/lib/            shared code: calculations and forecasts, charts, strings (en/fr)
+server/notify.js       alerts when the daily snapshot fails
 key-helper/            browser extension that copies the access key (see its README)
 docs/                  screenshots
 ```
+
+### Running on another platform
+
+The snapshot and the pages do not depend on this server. `createSnapshot(store)` (`makerworld-stats/snapshot`) takes any storage that has the functions of `server/store.js`, for example a database in a cloud function. The pages call the API through `globalThis.MWS_HOST.api(path, body)` when a classic script sets it before them, so another site can bring its own sign-in and storage; `MWS_HOST.hide` removes the page parts it does not offer (`data-feature="account"`, `"clear"`). The author's own page runs this way on Firebase.
 
 ## License
 

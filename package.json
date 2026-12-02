@@ -1,11 +1,18 @@
 {
-  "name": "makerworld-stats-server",
-  "version": "0.1.0",
+  "name": "makerworld-stats",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "repository": "github:clembesso/makerworld-stats",
   "description": "Self-hosted private daily statistics for your own MakerWorld account.",
   "type": "module",
+  "exports": {
+    "./snapshot": "./server/snapshot.js",
+    "./notify": "./server/notify.js",
+    "./core": "./public/lib/core.js",
+    "./settings": "./public/lib/settings.js",
+    "./package.json": "./package.json"
+  },
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server/index.js",

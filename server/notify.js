@@ -12,7 +12,7 @@ const TEXT = {
   en: {
     title: "MakerWorld Stats",
     not_connected: "No MakerWorld account is connected: the daily snapshot cannot run. Connect it again in Settings.",
-    not_logged_in: "The MakerWorld sign-in has expired: the daily snapshot is not taken. Connect the account again in Settings.",
+    not_logged_in: "The MakerWorld sign-in has expired: the points are no longer read (the counters still are). Connect the account again in Settings.",
     points: "The points history could not be read today (%s). Counters are still recorded.",
     other: "The daily snapshot failed (%s). It will be tried again tomorrow at 12:00.",
     back: "The daily snapshot works again.",
@@ -20,7 +20,7 @@ const TEXT = {
   fr: {
     title: "MakerWorld Stats",
     not_connected: "Aucun compte MakerWorld n'est connecté : le relevé quotidien ne peut pas se faire. Reconnectez-le dans les Réglages.",
-    not_logged_in: "La connexion à MakerWorld a expiré : le relevé quotidien n'est plus pris. Reconnectez le compte dans les Réglages.",
+    not_logged_in: "La connexion à MakerWorld a expiré : les points ne sont plus lus (les compteurs, si). Reconnectez le compte dans les Réglages.",
     points: "L'historique des points n'a pas pu être lu aujourd'hui (%s). Les compteurs sont quand même enregistrés.",
     other: "Le relevé quotidien a échoué (%s). Nouvel essai demain à 12 h.",
     back: "Le relevé quotidien fonctionne à nouveau.",
@@ -30,6 +30,7 @@ const TEXT = {
 /* Problem key of a snapshot result, or null when everything was read. */
 export function problemOf(r) {
   if (!r.ok) return r.error;
+  if (r.points === "not_logged_in") return "not_logged_in";
   return r.points && r.points !== "ok" ? `points:${r.points}` : null;
 }
 

@@ -5,7 +5,7 @@
 import {
   addDays, billDate, dailyIncome, designRow, diffDays, dOf, forecast, forecastMulti, isCardExchange, isIncome, localDay, quantile,
 } from "./lib/core.js";
-import { api } from "./lib/client.js";
+import { api, offers } from "./lib/client.js";
 import { normalize } from "./lib/settings.js";
 import { strings } from "./lib/i18n.js";
 import { $, currencySymbol, el, fmt, longDate, money, setFormat, shortDate, timeOf, yearDate } from "./lib/ui.js";
@@ -114,10 +114,14 @@ function render() {
 function paceWindow(p) {
   const to = addDays(p.today, -1);
   const first = p.bills[0]?.day;
-  let from = addDays(p.today, -SET.paceDays);
+  let from = SET.paceFrom || addDays(p.today, -SET.paceDays);
   if (first && first > from) from = first;
   return { from, to };
 }
+
+/* How the pace window reads: "last 90 days" or "since 15 Nov". */
+const paceLabel = (p) => (SET.paceFrom ? T.paceSince(shortDate(paceWindow(p).from)) : T.paceLast(SET.paceDays));
+const paceCol = (p) => (SET.paceFrom ? T.paceSince(shortDate(paceWindow(p).from)) : T.colLast(SET.paceDays));
 
 function computeForecast(p) {
   const { from, to } = paceWindow(p);
@@ -157,7 +161,7 @@ function renderTiles(p, latestKey) {
       ? T.tEtaSub(rel, shortDate(addDays(fc.start, Math.round(fc.p10))), Number.isFinite(fc.p90) ? shortDate(addDays(fc.start, Math.round(fc.p90))) : "?")
       : (fc.need <= 0 ? T.fcDone : T.noEstimate) })));
   tiles.push(el("div", { class: "tile" },
-    el("div", { class: "k", text: T.tPace(SET.paceDays) }),
+    el("div", { class: "k", text: T.tPace(paceLabel(p)) }),
     el("div", { class: "v num" }, fmt(fc.perDay, 1), el("small", { text: T.tPaceUnit })),
     el("div", { class: "d", text: T.tPaceSub(fmt(fc.perDay * 30), shortDate(fc.from), shortDate(fc.to)) })));
   const pr = p.days[latestKey].p;
@@ -293,8 +297,8 @@ function renderPoints(p) {
   });
   const eta = Number.isFinite(fc.p50) ? addDays(fc.start, Math.round(fc.p50)) : null;
   $("fcSub").textContent = fc.need <= 0 ? T.fcDone : eta
-    ? T.fcSub(fmt(fc.need, 2), fmt(fc.perDay, 1), SET.paceDays, fmt(RUNS), longDate(eta), Math.round(diffDays(p.today, eta)))
-    : T.fcNone(fmt(fc.need, 2), SET.paceDays);
+    ? T.fcSub(fmt(fc.need, 2), fmt(fc.perDay, 1), paceLabel(p), fmt(RUNS), longDate(eta), Math.round(diffDays(p.today, eta)))
+    : T.fcNone(fmt(fc.need, 2), paceLabel(p));
   const ex = p.bills.filter((b) => isCardExchange(b, goal));
   const box = $("cycles");
   box.replaceChildren();
@@ -367,7 +371,7 @@ function labelFor(p, id, inst) {
 }
 
 function renderEarners(p) {
-  const from = addDays(p.today, -SET.paceDays + 1), to = p.today;
+  const from = SET.paceFrom || addDays(p.today, -SET.paceDays + 1), to = p.today;
   const agg = {};
   for (const b of p.bills) if ((b.k === "d" || b.k === "i") && b.design && b.day >= from && b.day <= to) {
     const k = b.design + (b.k === "i" && p.byId[b.design] ? ":i" : "");
@@ -427,7 +431,7 @@ function renderEvolution(p) {
 /* ── tables ───────────────────────────────────────────────────────────── */
 function renderModels(p) {
   const keys = p.dayKeys, last = keys.at(-1), start = windowStart(p), prev = keys.at(-2);
-  const ptsFrom = addDays(p.today, -SET.paceDays + 1);
+  const ptsFrom = SET.paceFrom || addDays(p.today, -SET.paceDays + 1);
   const pts = {};
   for (const b of p.bills) if ((b.k === "d" || b.k === "i") && b.day >= ptsFrom && p.byId[b.design]) pts[b.design] = (pts[b.design] || 0) + b.v;
   const rows = p.designs.map((d) => {
@@ -443,7 +447,7 @@ function renderModels(p) {
     { key: "print", label: T.colPrints, get: (r) => r.now[2], i: 2 },
     { key: "dl", label: T.colDl, get: (r) => r.now[3], i: 3 },
     { key: "boost", label: T.colBoosts, get: (r) => r.now[5], i: 5 },
-    { key: "pts", label: T.colPts(SET.paceDays), get: (r) => r.pts },
+    { key: "pts", label: T.colPts(paceCol(p)), get: (r) => r.pts },
     { key: "d1", label: T.colDay, get: (r) => r.d1 },
   ];
   const s = STATE.sort, col = cols.find((c) => c.key === s.key) || cols[7];
@@ -525,7 +529,7 @@ async function refresh() {
   if (!P) $("asof").textContent = T.loading;
   try {
     LAST = await api("api/refresh", {}).catch((err) => ({ ok: false, error: err.code || "network" }));
-    if (!LAST.ok && (LAST.error === "not_connected" || LAST.error === "not_logged_in")) {
+    if (!LAST.ok && offers("account") && (LAST.error === "not_connected" || LAST.error === "not_logged_in")) {
       location.href = "connect.html" + (LAST.error === "not_logged_in" ? "?expired=1" : "");
       return;
     }

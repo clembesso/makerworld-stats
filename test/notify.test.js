@@ -4,7 +4,8 @@ import { alertFor, problemOf, requestFor } from "../server/notify.js";
 
 test("an alert is sent when a problem starts and when it ends, not every day", () => {
   assert.equal(problemOf({ ok: true, points: "ok" }), null);
-  assert.equal(problemOf({ ok: true, points: "not_logged_in" }), "points:not_logged_in");
+  assert.equal(problemOf({ ok: true, points: "not_logged_in" }), "not_logged_in");
+  assert.equal(problemOf({ ok: true, points: "http" }), "points:http");
   let a = alertFor({ ok: false, error: "not_logged_in" }, null, "fr");
   assert.match(a.message, /expiré/);
   assert.equal(a.reported, "not_logged_in");

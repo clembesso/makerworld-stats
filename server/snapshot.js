@@ -1,12 +1,16 @@
 /*
- * One reading of the account: public counters + points history, stored in
- * DATA_DIR. Run every day at 12:00 (server time zone) and on demand from the
- * dashboard; re-running the same day refreshes that day's snapshot.
+ * One reading of the account: public counters + points history. Run every day
+ * at 12:00 (server time zone) and on demand from the dashboard; re-running the
+ * same day refreshes that day's snapshot.
+ *
+ * `createSnapshot(store, { refresh })` works with any storage that has the
+ * functions of store.js (files here, a database elsewhere). `runSnapshot` is
+ * the one this server uses, with files in DATA_DIR.
  */
 import { compactBill, designRow, instanceChanges, isCardExchange, localDay, mergeBills, profileRow } from "../public/lib/core.js";
 import { ApiError, createClient } from "./mw-api.js";
 import { refreshAccess } from "./bambu-auth.js";
-import { loadDays, loadSecrets, loadSettings, loadState, saveDays, saveSettings, saveState } from "./store.js";
+import * as fileStore from "./store.js";
 
 const MAX_TITLE_LOOKUPS = 40;
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
@@ -52,51 +56,66 @@ async function titlesFor(client, ids, cache) {
 
 /* New gift-card exchanges raise "already held" in the settings. The first
    run only sets the mark: older exchanges are already spent. */
-async function creditExchanges(state, bills) {
-  const settings = await loadSettings();
+async function creditExchanges(store, state, bills) {
+  const settings = await store.loadSettings();
   const ex = bills.map(([t, k, v]) => ({ t, k, v: +v })).filter((b) => isCardExchange(b, settings.cardPoints));
   const newest = ex.length ? ex[0].t : "";
   if (state.exchangeMark == null) return newest;
   const fresh = ex.filter((b) => b.t > state.exchangeMark);
   if (fresh.length) {
     const cards = fresh.reduce((s, b) => s + Math.max(1, Math.round(-b.v / settings.cardPoints)), 0);
-    await saveSettings({ ...settings, held: settings.held + cards * settings.cardValue });
+    await store.saveSettings({ ...settings, held: settings.held + cards * settings.cardValue });
   }
   return newest || state.exchangeMark;
 }
 
-let running = null;
-/* One reading at a time: concurrent callers share the same run. */
-export function runSnapshot(opts) {
-  if (!running) {
-    running = (async () => {
-      const first = await doRun(opts);
-      // Expired access token: try the refresh token once, then read again.
-      if (!first.ok && first.error === "not_logged_in" && await refreshAccess()) return doRun(opts);
-      return first;
-    })().finally(() => { running = null; });
-  }
-  return running;
+/* One reading at a time per store: concurrent callers share the same run. */
+export function createSnapshot(store, { refresh = async () => false } = {}) {
+  let running = null;
+  return function run(opts) {
+    if (!running) {
+      running = (async () => {
+        const first = await doRun(store, opts);
+        // Expired access token: try the refresh token once, then read again.
+        const expired = first.error === "not_logged_in" || first.points === "not_logged_in";
+        if (expired && await refresh()) return doRun(store, opts);
+        return first;
+      })().finally(() => { running = null; });
+    }
+    return running;
+  };
 }
 
-async function doRun({ now = Date.now() } = {}) {
+export const runSnapshot = createSnapshot(fileStore, { refresh: refreshAccess });
+
+async function doRun(store, { now = Date.now() } = {}) {
   const nowSec = Math.floor(now / 1000);
-  let state = await loadState();
+  let state = await store.loadState();
   try {
-    const { mw } = await loadSecrets();
+    const { mw } = await store.loadSecrets();
     if (!mw || !mw.token) throw new ApiError("not_connected");
     const client = createClient(mw.token);
-    const me = await client.me();
+    /* Expired sign-in on an account already followed: the counters are
+       public, so the day is still recorded; only the points wait. */
+    let me, signedIn = true;
+    try {
+      me = await client.me();
+    } catch (err) {
+      if (!(err instanceof ApiError && err.code === "not_logged_in" && state?.uid)) throw err;
+      signedIn = false;
+      const l = state.latest || {};
+      me = { uid: state.uid, name: l.name, avatar: l.avatar, point: state.points?.balance };
+    }
     const uid = me.uid || Number(me.uidStr);
     if (!uid) throw new ApiError("not_logged_in", "no uid");
 
     const [designs, instances, profile, pref] = await Promise.all([
       client.designs(uid), client.instances(uid),
       client.profile(uid).catch(() => me),
-      client.preference().catch(() => ({})),
+      signedIn ? client.preference().catch(() => ({})) : { handle: state.latest?.handle },
     ]);
 
-    let days = await loadDays();
+    let days = await store.loadDays();
     // Another account than before: start a fresh history.
     if (state && state.uid && state.uid !== uid) { state = null; days = {}; }
     state = state || { uid, bills: [], titles: {}, points: {}, inst: null, exchangeMark: null };
@@ -107,18 +126,20 @@ async function doRun({ now = Date.now() } = {}) {
     const { ic, inst } = nextInstances(state.inst, day, full);
     state.inst = inst;
 
-    let status = "ok";
-    try {
-      state.bills = await readBills(client, state.bills || []);
-    } catch (err) {
-      status = err.code || "error";
+    let status = signedIn ? "ok" : "not_logged_in";
+    if (signedIn) {
+      try {
+        state.bills = await readBills(client, state.bills || []);
+      } catch (err) {
+        status = err.code || "error";
+      }
     }
     state.points = {
       status,
       read_at: status === "ok" ? nowSec : state.points?.read_at || null,
       balance: typeof me.point === "number" ? me.point : null,
     };
-    if (status === "ok") state.exchangeMark = await creditExchanges(state, state.bills);
+    if (status === "ok") state.exchangeMark = await creditExchanges(store, state, state.bills);
 
     const own = new Set(designs.map((d) => String(d.id)));
     const cited = [...new Set(state.bills.map((r) => String(r[3])).filter((id) => id && !own.has(id)))].sort();
@@ -136,12 +157,12 @@ async function doRun({ now = Date.now() } = {}) {
     };
     days[day] = { t: nowSec, p: state.latest.profile, ic, d: Object.fromEntries(designs.map((d) => [String(d.id), designRow(d)])) };
     state.lastRun = { t: nowSec, ok: true };
-    await saveDays(days);
-    await saveState(state);
+    await store.saveDays(days);
+    await store.saveState(state);
     return { ok: true, uid, points: status };
   } catch (err) {
     const code = err instanceof ApiError ? err.code : "internal";
-    if (state) { state.lastRun = { t: nowSec, ok: false, code }; await saveState(state); }
+    if (state) { state.lastRun = { t: nowSec, ok: false, code }; await store.saveState(state); }
     return { ok: false, error: code, detail: String(err.message || err).slice(0, 200) };
   }
 }
