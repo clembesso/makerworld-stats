@@ -1,12 +1,24 @@
-# Keeps the pinned GitHub Actions and the dev tools up to date (weekly PRs).
+# Keeps the pinned GitHub Actions, the dev tools and the Docker base image up
+# to date (weekly PRs). Major versions are left out: they need a person to
+# check them (e.g. Node only moves from one LTS version to the next).
+# Security fixes are proposed whatever the version.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
