@@ -23,7 +23,7 @@
     "notify-test": "node -e \"import('./server/notify.js').then(m => m.send('Test: alerts work.')).then(ok => console.log(ok ? 'sent' : 'NOTIFY_URL is not set'))\""
   },
   "devDependencies": {
-    "@eslint/js": "^9.17.0",
+    "@eslint/js": "^10.0.1",
     "eslint": "^9.17.0",
     "globals": "^15.14.0"
   }
