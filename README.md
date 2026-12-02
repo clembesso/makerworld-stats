@@ -1,5 +1,7 @@
 # MakerWorld Stats
 
+[![CI](https://github.com/clembesso/makerworld-stats/actions/workflows/ci.yml/badge.svg)](https://github.com/clembesso/makerworld-stats/actions/workflows/ci.yml) [![Docker image](https://img.shields.io/badge/image-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/clembesso/makerworld-stats/pkgs/container/makerworld-stats)
+
 **A private statistics dashboard for your own MakerWorld account, which you host yourself.**
 
 MakerWorld shows your totals, but not how they move day by day, when you will reach the next gift card, or which models are taking off this week. MakerWorld Stats takes a snapshot of your account every day at 12:00 and turns it into one page:
@@ -46,13 +48,17 @@ One install = one MakerWorld account. English and French. No third-party service
 
 On any machine with Docker (Raspberry Pi, Synology/QNAP NAS, home server, VPS):
 
+A ready-made image is published for PCs, NAS and Raspberry Pi (64-bit and 32-bit), so nothing is compiled on your machine. You only need the `docker-compose.yml` file:
+
 ```bash
-git clone https://github.com/clembesso/makerworld-stats.git
-cd makerworld-stats
+mkdir makerworld-stats && cd makerworld-stats
+curl -O https://raw.githubusercontent.com/clembesso/makerworld-stats/main/docker-compose.yml
 # edit TZ in docker-compose.yml (time zone of the 12:00 snapshot)
-docker compose up -d --build
+docker compose up -d
 docker compose logs      # shows the one-time setup code
 ```
+
+To build the image yourself instead, clone the repository and run `docker compose up -d --build` with the `build: .` line uncommented.
 
 Then open `http://<machine address>:8080` and follow [First start](#first-start).
 
@@ -187,10 +193,13 @@ stats.example.com {
 
 ## Updating and backing up
 
+With Docker:
+
 ```bash
-git pull
-docker compose up -d --build      # or restart the Node process
+docker compose pull && docker compose up -d
 ```
+
+Without Docker: `git pull`, then restart the Node process. The changes of each version are listed on the [releases page](https://github.com/clembesso/makerworld-stats/releases).
 
 Your data is not touched by updates. To back it up, copy the data folder. With Docker:
 
@@ -198,7 +207,7 @@ Your data is not touched by updates. To back it up, copy the data folder. With D
 docker run --rm -v makerworld-stats_mws-data:/data -v "$PWD":/backup alpine tar czf /backup/mws-backup.tgz -C /data .
 ```
 
-The volume is named after the folder you cloned into (`<folder>_mws-data`): check with `docker volume ls`.
+The volume is named after the folder that holds `docker-compose.yml` (`<folder>_mws-data`): check with `docker volume ls`.
 
 ## FAQ
 

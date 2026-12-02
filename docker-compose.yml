@@ -1,6 +1,7 @@
 services:
   makerworld-stats:
-    build: .
+    image: ghcr.io/clembesso/makerworld-stats:latest
+    # build: .        # uncomment to build from a clone instead of pulling the image
     container_name: makerworld-stats
     restart: unless-stopped
     ports:
