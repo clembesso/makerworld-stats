@@ -16,6 +16,8 @@ MakerWorld shows your totals, but not how they move day by day, when you will re
 
 **[Try the online demo](https://clembesso.github.io/makerworld-stats/)** (invented account, nothing to install).
 
+*Free and open source. Like it? [Support the project](#support-the-project) ☕*
+
 One install = one MakerWorld account. English and French. No third-party service, no analytics, no tracking.
 
 ![Dashboard (demo account)](docs/dashboard.png)
@@ -44,6 +46,7 @@ One install = one MakerWorld account. English and French. No third-party service
 - [Privacy and security](#privacy-and-security)
 - [Disclaimer](#disclaimer)
 - [Development](#development)
+- [Support the project](#support-the-project)
 - [License](#license)
 
 ## Quick start with Docker
@@ -287,6 +290,15 @@ demo/                  online demo (GitHub Pages): build script and its host.js
 ### Running on another platform
 
 The snapshot and the pages do not depend on this server. `createSnapshot(store)` (`makerworld-stats/snapshot`) takes any storage that has the functions of `server/store.js`, for example a database in a cloud function. The pages call the API through `globalThis.MWS_HOST.api(path, body)` when a classic script sets it before them, so another site can bring its own sign-in and storage; `MWS_HOST.hide` removes the page parts it does not offer (`data-feature="account"`, `"clear"`, `"signout"`, `"profile"`). The author's own page runs this way on Firebase.
+
+## Support the project
+
+MakerWorld Stats is free and will stay free. I build it in my spare time, along with my models on MakerWorld as [Lilwakko3D](https://makerworld.com/en/@Lilwakko3D). If it helps you, here are two ways to say thanks:
+
+- ☕ **[Buy me a coffee](https://buymeacoffee.com/lilwakko)**. It pays for filament and test prints.
+- 🚀 **Boost one of [my models on MakerWorld](https://makerworld.com/en/@Lilwakko3D)**. If you have boosts left over, it costs you nothing and it really helps.
+
+A star on GitHub ⭐ and feedback in the [issues](https://github.com/clembesso/makerworld-stats/issues) help too. Thank you!
 
 ## License
 
