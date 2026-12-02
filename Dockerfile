@@ -1,5 +1,5 @@
 # MakerWorld Stats, self-hosted. No runtime dependency: Node is enough.
-FROM node:22-alpine
+FROM node:25-alpine
 WORKDIR /app
 COPY package.json ./
 COPY server ./server
