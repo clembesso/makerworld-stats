@@ -1,7 +1,12 @@
 /*
  * One reading of the account: public counters + points history. Run every day
- * at 12:00 in the time zone `timeZone` (default: the process's, i.e. TZ) and on demand from the dashboard; re-running the
- * same day refreshes that day's snapshot.
+ * at 12:00 in the time zone `timeZone` (default: the process's, i.e. TZ) and on demand from the dashboard.
+ *
+ * The day's snapshot is the 12:00 one, so the recap always runs from noon the
+ * day before to noon today. A reading on demand refreshes the points and the
+ * models but writes the day's counters only when that day has none yet and it
+ * is past 12:00 (missed run), or when nothing was recorded at all. Pass
+ * `{ daily: true }` from the 12:00 job: it always writes the day.
  *
  * `createSnapshot(store, { refresh })` works with any storage that has the
  * functions of store.js (files here, a database elsewhere). `runSnapshot` is
@@ -104,7 +109,16 @@ export function createSnapshot(store, { refresh = async () => false, timeZone } 
 
 export const runSnapshot = createSnapshot(fileStore, { refresh: refreshAccess });
 
-async function doRun(store, { now = Date.now(), timeZone } = {}) {
+/* Hour of the day (0-23) in `timeZone`. */
+function localHour(date, timeZone) {
+  try {
+    return +new Intl.DateTimeFormat("en-GB", { timeZone: timeZone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date);
+  } catch {
+    return date.getHours();
+  }
+}
+
+async function doRun(store, { now = Date.now(), timeZone, daily = false } = {}) {
   const nowSec = Math.floor(now / 1000);
   let state = await store.loadState();
   try {
@@ -138,9 +152,10 @@ async function doRun(store, { now = Date.now(), timeZone } = {}) {
     state.uid = uid;
 
     const day = localDay(new Date(now), timeZone);
+    const writeDay = daily || !Object.keys(days).length || (!days[day] && localHour(new Date(now), timeZone) >= 12);
     const full = Object.fromEntries(instances.map((i) => [String(i.id), [i.downloadCount || 0, i.printCount || 0]]));
     const { ic, inst } = nextInstances(state.inst, day, full);
-    state.inst = inst;
+    if (writeDay) state.inst = inst;
 
     let status = signedIn ? "ok" : "not_logged_in";
     if (signedIn) {
@@ -171,9 +186,11 @@ async function doRun(store, { now = Date.now(), timeZone } = {}) {
         "likeCount", "collectionCount", "printCount", "downloadCount", "commentCount", "boostCnt"])),
       instances: instances.map((i) => pick(i, ["id", "designId", "title", "downloadCount", "printCount"])),
     };
-    days[day] = { t: nowSec, p: state.latest.profile, ic, d: Object.fromEntries(designs.map((d) => [String(d.id), designRow(d)])) };
     state.lastRun = { t: nowSec, ok: true };
-    await store.saveDays(days);
+    if (writeDay) {
+      days[day] = { t: nowSec, p: state.latest.profile, ic, d: Object.fromEntries(designs.map((d) => [String(d.id), designRow(d)])) };
+      await store.saveDays(days);
+    }
     await store.saveState(state);
     return { ok: true, uid, points: status };
   } catch (err) {

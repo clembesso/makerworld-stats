@@ -232,7 +232,7 @@ function msToNextNoon(now = new Date()) {
 }
 
 async function daily() {
-  const r = await runSnapshot({ timeZone: TIME_ZONE });
+  const r = await runSnapshot({ timeZone: TIME_ZONE, daily: true });
   log("daily snapshot:", r.ok ? `ok (points ${r.points})` : `failed (${r.error})`);
   if (!process.env.NOTIFY_URL) return;
   try {
@@ -257,8 +257,8 @@ function schedule() {
 /* Started after 12:00 without today's snapshot: take it now. */
 async function catchUp() {
   if (DEMO) return;
-  const state = await loadState();
-  const ranToday = state?.lastRun?.ok && localDay(new Date(state.lastRun.t * 1000), TIME_ZONE) === localDay(new Date(), TIME_ZONE);
+  const days = await loadDays();
+  const ranToday = Boolean(days[localDay(new Date(), TIME_ZONE)]);
   if (!ranToday && new Date().getHours() >= 12 && (await loadSecrets()).mw) await daily();
 }
 

@@ -52,7 +52,7 @@ test("an expired sign-in still records the public counters", async () => {
   await createSnapshot(store)({ now: Date.parse("2026-12-02T11:00:00Z") });
   fakeApi({ signedIn: false });
   let refreshed = 0;
-  const r = await createSnapshot(store, { refresh: async () => { refreshed++; return false; } })({ now: Date.parse("2026-12-03T11:00:00Z") });
+  const r = await createSnapshot(store, { refresh: async () => { refreshed++; return false; }, timeZone: "Europe/Paris" })({ now: Date.parse("2026-12-03T11:00:00Z") });
   assert.deepEqual(r, { ok: true, uid: 7, points: "not_logged_in" });
   assert.equal(refreshed, 1);
   assert.equal(store.m.state.latest.name, "Ann");
@@ -66,4 +66,22 @@ test("an account never read cannot run without a sign-in", async () => {
   const r = await createSnapshot(memoryStore())();
   assert.equal(r.ok, false);
   assert.equal(r.error, "not_logged_in");
+});
+
+test("the day's counters are the 12:00 ones: visits do not move the recap", async () => {
+  fakeApi();
+  const store = memoryStore();
+  const run = createSnapshot(store, { timeZone: "Europe/Paris" });
+  await run({ now: Date.parse("2026-12-02T11:00:00Z"), daily: true });          // 12:00 Paris
+  const noon = store.m.days["2026-12-02"].t;
+  await run({ now: Date.parse("2026-12-02T17:00:00Z") });                      // visit at 18:00
+  assert.equal(store.m.days["2026-12-02"].t, noon);
+  await run({ now: Date.parse("2026-12-03T08:00:00Z") });                      // visit at 09:00 next day
+  assert.deepEqual(Object.keys(store.m.days), ["2026-12-02"]);
+  assert.equal(store.m.state.lastRun.t, Date.parse("2026-12-03T08:00:00Z") / 1000);  // points still read
+  await run({ now: Date.parse("2026-12-03T13:00:00Z") });                      // missed noon: 14:00 visit fills it
+  assert.deepEqual(Object.keys(store.m.days), ["2026-12-02", "2026-12-03"]);
+  const filled = store.m.days["2026-12-03"].t;
+  await run({ now: Date.parse("2026-12-03T15:00:00Z") });
+  assert.equal(store.m.days["2026-12-03"].t, filled);
 });
