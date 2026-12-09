@@ -204,7 +204,8 @@ function renderRecap(p, latestKey, prevKey) {
   const a = p.days[prevKey].p, z = p.days[latestKey].p;
   const span = gap > 1 ? T.spanDays(gap) : T.span24;
   const kpi = (v, label) => el("div", { class: "kpi" }, el("b", { text: (v >= 0 ? "+" : "") + fmt(v) }), el("span", { text: label }));
-  $("recap24").replaceChildren(kpi(z[1] - a[1], T.kLikes(span)), kpi(z[4] - a[4], T.kModelPrints(span)), kpi(z[6] - a[6], T.kProfilePrints(span)));
+  $("recap24").replaceChildren(kpi(z[1] - a[1], T.kLikes(span)), kpi(z[2] - a[2], T.kFavs(span)),
+    kpi(z[4] - a[4], T.kModelPrints(span)), kpi(z[6] - a[6], T.kProfilePrints(span)));
   $("recapSub").textContent = T.recapSub(longDate(prevKey), longDate(latestKey), gap, ch.length);
   const earned = p.bills.filter((b) => b.day > prevKey && b.day <= latestKey && b.v > 0);
   const SHOW = 5;

@@ -134,7 +134,7 @@ label.sub{font-size:12.5px;color:var(--text-secondary)}
 .kpi b{display:block;font-size:26px;font-weight:500;letter-spacing:-.04em;line-height:1.1;color:var(--accent);
   font-variant-numeric:tabular-nums}
 .kpi span{font-size:12px;color:var(--muted)}
-.kpi:nth-child(2){--accent:var(--violet)} .kpi:nth-child(3){--accent:var(--amber)}
+.kpi:nth-child(2){--accent:var(--pink)} .kpi:nth-child(3){--accent:var(--violet)} .kpi:nth-child(4){--accent:var(--amber)}
 
 /* recap */
 .recap{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}

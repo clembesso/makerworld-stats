@@ -45,6 +45,7 @@ const en = {
   span24: "in 24 h",
   spanDays: (n) => `in ${n} days`,
   kLikes: (s) => `likes ${s}`,
+  kFavs: (s) => `favourites ${s}`,
   kModelPrints: (s) => `prints of your models ${s}`,
   kProfilePrints: (s) => `prints of your profiles ${s}`,
   recapSub: (a, b, gap, n) => `From ${a} to ${b}${gap > 1 ? ` (${gap} days, missing snapshots)` : ""}: `
@@ -250,6 +251,7 @@ const fr = {
   span24: "en 24 h",
   spanDays: (n) => `en ${n} jours`,
   kLikes: (s) => `j'aime ${s}`,
+  kFavs: (s) => `favoris ${s}`,
   kModelPrints: (s) => `impressions de vos modèles ${s}`,
   kProfilePrints: (s) => `impressions de vos profils ${s}`,
   recapSub: (a, b, gap, n) => `Du ${a} au ${b}${gap > 1 ? ` (${gap} jours, relevés manquants)` : ""} : `
