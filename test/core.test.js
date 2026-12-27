@@ -90,3 +90,30 @@ test("settings are normalised", () => {
   assert.equal(s.paceDays, 90);
   assert.deepEqual(s.printers, [{ name: "X", price: 100, url: "" }]);
 });
+
+test("next rewards: progress since the last reward, the model's own step, first reward at 10", async () => {
+  const { nextRewards } = await import("../public/lib/core.js");
+  const row = (dl, pr) => [0, 0, pr, dl, 0, 0];
+  const days = {
+    "2026-12-01": { d: { a: row(10, 0), b: row(0, 0), c: row(100, 0) } },
+    "2026-12-05": { d: { a: row(30, 0), b: row(4, 0), c: row(101, 0) } },
+    "2026-12-09": { d: { a: row(50, 0), b: row(6, 2), c: row(102, 0) } },
+    "2026-12-12": { d: { a: row(68, 0), b: row(7, 2), c: row(103, 0) } },
+  };
+  const bills = [
+    { k: "d", v: 12, design: "a", day: "2026-12-01" },
+    { k: "d", v: 14, design: "a", day: "2026-12-05" },
+    { k: "d", v: 16, design: "a", day: "2026-12-09" },
+    { k: "d", v: 9, design: "c", day: "2026-12-11" },
+  ];
+  const r = nextRewards(bills, days);
+  const a = r.find((x) => x.id === "a");
+  assert.equal(a.step, 20);          // steps of 20 seen twice
+  assert.equal(a.progress, 18);
+  assert.equal(a.points, 14);        // mean of the last three
+  assert.equal(a.daysLeft, 1);       // 2 left at 38 / 11 days pace
+  const b = r.find((x) => x.id === "b");
+  assert.equal(b.first, true);       // 7 + 2 × 2 = 11 ≥ 10
+  assert.equal(b.ratio >= 1, true);
+  assert.equal(r.some((x) => x.id === "c"), false);   // just paid
+});

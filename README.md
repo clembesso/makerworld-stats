@@ -10,6 +10,7 @@ MakerWorld shows your totals, but not how they move day by day, when you will re
 - **A printer paid with gift cards**: for each printer on your list, how many cards you still need and roughly when you will have them.
 - **Since the previous snapshot**: likes, prints and downloads gained since yesterday, model by model.
 - **Models performing right now**: a 7-day ranking (a print counts 3, a download, favourite or like counts 1), rising or falling against the week before.
+- **Models likely to earn points soon**: MakerWorld pays a model in steps, once it has gained enough downloads and prints since its last reward. This block lists the models close to their next step, with the likely amount. It is an estimate: the exact rule is hidden.
 - **Points earned**: points per week over 26 weeks, and which models and print profiles earn them.
 - **Profile evolution**: likes, favourites, prints and downloads over 7 days, 30 days, 90 days or everything.
 - **My models and profiles**: a sortable table of all your models, and the print profiles that moved.

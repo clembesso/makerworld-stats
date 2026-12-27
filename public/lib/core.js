@@ -158,3 +158,57 @@ export function forecastMulti(income, needs, { horizon = 3650, runs = 2000, rand
 
 /* Gift-card exchanges: bills of kind "x" worth about one card or more. */
 export const isCardExchange = (b, cardPoints) => b.k === "x" && b.v <= -cardPoints + 1;
+
+/* ── next model rewards ───────────────────────────────────────────────────
+   MakerWorld pays a model in steps: once it has gained enough downloads and
+   prints (a print counts as 2 downloads) since its last reward, a lump of
+   points arrives in the evening. The exact rule is hidden (only "valid"
+   downloads count), so this only says which models look close to their next
+   step, measured on the daily snapshots:
+   - the step is the median of the model's last steps seen in the snapshots,
+     or about 2 × √(its total) until two steps have been seen;
+   - a model never paid gets its first step at 10;
+   - the amount is the mean of its last three rewards (else the median of all
+     recent model rewards).
+   `bills`: [{ k, v, design, day }], `days`: { day: { d: { id: row } } }. */
+export const stepScore = (row) => (row ? row[3] + 2 * row[2] : 0);
+
+export function nextRewards(bills, days, { minRatio = 0.6, limit = 6 } = {}) {
+  const keys = Object.keys(days).sort();
+  if (!keys.length) return [];
+  const last = keys.at(-1);
+  const at = (day) => { let k = null; for (const x of keys) { if (x <= day) k = x; else break; } return k; };
+  const byDesign = new Map();
+  for (const b of bills) if (b.k === "d" && b.design) (byDesign.get(b.design) || byDesign.set(b.design, []).get(b.design)).push(b);
+  for (const l of byDesign.values()) l.sort((a, b) => (a.day < b.day ? -1 : 1));
+  const recent = bills.filter((b) => b.k === "d" && b.day >= addDays(last, -90)).map((b) => b.v);
+  const usual = recent.length ? quantile(recent, 0.5) : 10;
+  const weekAgo = at(addDays(last, -7));
+  const out = [];
+  for (const [id, row] of Object.entries(days[last].d || {})) {
+    const s = stepScore(row);
+    const paid = byDesign.get(id) || [];
+    let progress, step, points, first = false;
+    if (paid.length) {
+      const baseKey = at(paid.at(-1).day);
+      if (!baseKey || !days[baseKey].d?.[id]) continue;   // last reward older than the snapshots
+      progress = s - stepScore(days[baseKey].d[id]);
+      const seen = paid.map((b) => at(b.day)).filter((k) => k && days[k].d?.[id]);
+      const steps = [];
+      for (let n = 1; n < seen.length; n++) if (seen[n] !== seen[n - 1]) steps.push(stepScore(days[seen[n]].d[id]) - stepScore(days[seen[n - 1]].d[id]));
+      step = steps.length >= 2 ? quantile(steps.slice(-4), 0.5) : 2 * Math.sqrt(Math.max(s, 10));
+      const lastThree = paid.slice(-3).map((b) => b.v);
+      points = lastThree.reduce((a, b) => a + b, 0) / lastThree.length;
+    } else {
+      progress = s; step = 10; points = usual; first = true;
+    }
+    step = Math.max(1, Math.round(step));
+    const ratio = progress / step;
+    if (ratio < minRatio) continue;
+    const pace = weekAgo && weekAgo !== last && days[weekAgo].d?.[id] ? (s - stepScore(days[weekAgo].d[id])) / diffDays(weekAgo, last) : 0;
+    const left = Math.max(0, step - progress);
+    out.push({ id, progress: Math.round(progress), step, ratio, points: Math.round(points * 10) / 10, first,
+      daysLeft: left === 0 ? 0 : pace > 0 ? Math.ceil(left / pace) : null });
+  }
+  return out.sort((a, b) => b.ratio - a.ratio || b.points - a.points).slice(0, limit);
+}

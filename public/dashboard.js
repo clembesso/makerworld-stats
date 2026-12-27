@@ -3,7 +3,7 @@
  * then draws everything again.
  */
 import {
-  addDays, billDate, dailyIncome, designRow, diffDays, dOf, forecast, forecastMulti, isCardExchange, isIncome, localDay, quantile,
+  addDays, billDate, dailyIncome, designRow, diffDays, dOf, forecast, forecastMulti, isCardExchange, isIncome, localDay, nextRewards, quantile,
 } from "./lib/core.js";
 import { api, offers } from "./lib/client.js";
 import { normalize } from "./lib/settings.js";
@@ -104,6 +104,7 @@ function render() {
   renderTiles(p, latestKey);
   renderRecap(p, latestKey, prevKey);
   renderTop(p);
+  renderSoon(p);
   renderPoints(p);
   renderBuy(p);
   renderWeeks(p);
@@ -264,6 +265,31 @@ function renderTop(p) {
       el("div", { class: "t" }, el("a", { href: modelUrl(r.id, m.slug), target: "_blank", rel: "noreferrer", text: m.title || "#" + r.id }),
         el("div", { class: "sub", text: T.printsTotal(fmt(m.now?.[2] ?? p.days[last].d[r.id][2])) }), chips)));
   });
+}
+
+/* ── models close to their next reward ────────────────────────────────── */
+function renderSoon(p) {
+  const box = $("soon");
+  box.replaceChildren();
+  if (p.dayKeys.length < 3 || !p.bills.some((b) => b.k === "d")) { $("soonSub").textContent = T.soonNeed; return; }
+  const rows = nextRewards(p.bills, p.days);
+  $("soonSub").textContent = rows.length ? T.soonSub : T.soonNone;
+  for (const r of rows) {
+    const m = p.byId[r.id] || {};
+    const tag = r.ratio >= 1 ? el("span", { class: "tag up", text: T.soonDue })
+      : el("span", { class: "tag" + (r.ratio >= 0.8 ? " hint" : ""), text: r.ratio >= 0.8 ? T.soonClose : T.soonNear });
+    const chips = el("div", { class: "chips" }, tag);
+    if (r.first) chips.append(el("span", { class: "tag", text: T.soonFirst }));
+    if (r.ratio < 1 && r.daysLeft) chips.append(el("span", { class: "chip", text: T.soonDays(r.daysLeft) }));
+    const fill = el("i");
+    fill.style.width = `${Math.min(100, Math.round(r.ratio * 100))}%`;   // CSSOM: allowed by the CSP
+    box.append(el("li", {}, thumb(m.cover),
+      el("div", { class: "t" },
+        el("a", { href: modelUrl(r.id, m.slug), target: "_blank", rel: "noreferrer", text: m.title || "#" + r.id }),
+        el("div", { class: "sub", text: (r.first ? T.soonFirstProgress : T.soonProgress)(fmt(r.progress), fmt(r.step)) }),
+        el("div", { class: "bar" }, fill), chips),
+      el("span", { class: "pts num", text: T.soonPoints(fmt(Math.round(r.points))) })));
+  }
 }
 
 /* ── points chart + past gift cards ───────────────────────────────────── */
