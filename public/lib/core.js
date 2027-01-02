@@ -160,55 +160,125 @@ export function forecastMulti(income, needs, { horizon = 3650, runs = 2000, rand
 export const isCardExchange = (b, cardPoints) => b.k === "x" && b.v <= -cardPoints + 1;
 
 /* ── next model rewards ───────────────────────────────────────────────────
-   MakerWorld pays a model in steps: once it has gained enough downloads and
-   prints (a print counts as 2 downloads) since its last reward, a lump of
-   points arrives in the evening. The exact rule is hidden (only "valid"
-   downloads count), so this only says which models look close to their next
-   step, measured on the daily snapshots:
-   - the step is the median of the model's last steps seen in the snapshots,
-     or about 2 × √(its total) until two steps have been seen;
-   - a model never paid gets its first step at 10;
-   - the amount is the mean of its last three rewards (else the median of all
-     recent model rewards).
-   `bills`: [{ k, v, design, day }], `days`: { day: { d: { id: row } } }. */
+   MakerWorld pays a model at fixed milestones of "downloads + 2 × prints":
+   every 10 up to 50, every 25 up to 500, every 50 up to 1000, then every 100
+   (the last one is a guess). At most one reward per evening, around 22:00
+   UTC, for the activity up to the end of the day before (UTC): the counters
+   of today play no part in tonight's points.
+   Only "valid" downloads count, and that number is hidden. So each model
+   keeps a probability for its margin (shown counter - valid counter),
+   corrected every evening by what happened: a reward means the milestone was
+   reached, no reward that it was probably not. Young models lose about 30 %
+   of their counter, older ones almost nothing.
+   `bills`: [{ k, v, design, t: "YYYY-MM-DD HH:MM" in UTC }],
+   `days`: { day: { t, d: { id: row } } }, `readings`: more [{ t, d }]. */
 export const stepScore = (row) => (row ? row[3] + 2 * row[2] : 0);
+const DAY_S = 86400;
+export const MILESTONES = [0];
+while (MILESTONES.length < 1000) {
+  const m = MILESTONES.at(-1);
+  MILESTONES.push(m + (m < 50 ? 10 : m < 500 ? 25 : m < 1000 ? 50 : 100));
+}
+/* Midnight UTC that closes the day paid by a reward received at `sec`
+   (a late payment can slip past midnight). */
+const paidUntil = (sec) => Math.floor((sec - 6 * 3600) / DAY_S) * DAY_S;
 
-export function nextRewards(bills, days, { minRatio = 0.6, limit = 6 } = {}) {
-  const keys = Object.keys(days).sort();
-  if (!keys.length) return [];
-  const last = keys.at(-1);
-  const at = (day) => { let k = null; for (const x of keys) { if (x <= day) k = x; else break; } return k; };
-  const byDesign = new Map();
-  for (const b of bills) if (b.k === "d" && b.design) (byDesign.get(b.design) || byDesign.set(b.design, []).get(b.design)).push(b);
-  for (const l of byDesign.values()) l.sort((a, b) => (a.day < b.day ? -1 : 1));
-  const recent = bills.filter((b) => b.k === "d" && b.day >= addDays(last, -90)).map((b) => b.v);
-  const usual = recent.length ? quantile(recent, 0.5) : 10;
-  const weekAgo = at(addDays(last, -7));
-  const out = [];
-  for (const [id, row] of Object.entries(days[last].d || {})) {
-    const s = stepScore(row);
-    const paid = byDesign.get(id) || [];
-    let progress, step, points, first = false;
-    if (paid.length) {
-      const baseKey = at(paid.at(-1).day);
-      if (!baseKey || !days[baseKey].d?.[id]) continue;   // last reward older than the snapshots
-      progress = s - stepScore(days[baseKey].d[id]);
-      const seen = paid.map((b) => at(b.day)).filter((k) => k && days[k].d?.[id]);
-      const steps = [];
-      for (let n = 1; n < seen.length; n++) if (seen[n] !== seen[n - 1]) steps.push(stepScore(days[seen[n]].d[id]) - stepScore(days[seen[n - 1]].d[id]));
-      step = steps.length >= 2 ? quantile(steps.slice(-4), 0.5) : 2 * Math.sqrt(Math.max(s, 10));
-      const lastThree = paid.slice(-3).map((b) => b.v);
-      points = lastThree.reduce((a, b) => a + b, 0) / lastThree.length;
-    } else {
-      progress = s; step = 10; points = usual; first = true;
-    }
-    step = Math.max(1, Math.round(step));
-    const ratio = progress / step;
-    if (ratio < minRatio) continue;
-    const pace = weekAgo && weekAgo !== last && days[weekAgo].d?.[id] ? (s - stepScore(days[weekAgo].d[id])) / diffDays(weekAgo, last) : 0;
-    const left = Math.max(0, step - progress);
-    out.push({ id, progress: Math.round(progress), step, ratio, points: Math.round(points * 10) / 10, first,
-      daysLeft: left === 0 ? 0 : pace > 0 ? Math.ceil(left / pace) : null });
+/* Counter at the time `t`, between two readings ([[t, score]], sorted). */
+function counterAt(points, t) {
+  if (t < points[0][0] - 3600 || t > points.at(-1)[0]) return null;
+  if (t <= points[0][0]) return points[0][1];
+  const n = points.findIndex((p) => p[0] >= t);
+  const [a, x] = points[n - 1], [b, y] = points[n];
+  return x + (y - x) * (t - a) / Math.max(1, b - a);
+}
+
+/* `margin`: possible margin → probability. It may be slightly negative: the
+   counters are read at other hours than MakerWorld's. */
+const LOW = -12, SLIP = 0.03, LATE = 0.3;
+function trackModel(points, paid, lastCut) {
+  const first = Math.ceil((points[0][0] - 3600) / DAY_S) * DAY_S;
+  if (first > lastCut || counterAt(points, first) == null) return null;
+  const hits = new Set(paid);
+  let raw = Math.round(counterAt(points, first));
+  let k = paid.filter((c) => c < first).length;
+  while (k > 0 && MILESTONES[k] > raw + 5) k--;   // rewards from older, denser rules
+  let margin = new Map();
+  for (let x = LOW; x <= raw; x++) {
+    const valid = raw - x;
+    if (valid >= MILESTONES[k] && valid < MILESTONES[k + 1]) margin.set(x, Math.exp(-Math.abs(x) / (0.2 * raw + 3)));
   }
-  return out.sort((a, b) => b.ratio - a.ratio || b.points - a.points).slice(0, limit);
+  const normalize = () => {
+    let sum = 0;
+    for (const p of margin.values()) sum += p;
+    for (const [x, p] of margin) if (p / sum < 1e-7) margin.delete(x); else margin.set(x, p / sum);
+  };
+  const spread = (shifts) => {
+    const next = new Map();
+    for (const [x, p] of margin) for (const [d, q] of shifts) if (x + d >= LOW) next.set(x + d, (next.get(x + d) || 0) + p * q);
+    margin = next;
+  };
+  const move = (to, noise = 0.25) => {
+    const n = to - raw;
+    if (n <= 0) return;
+    const lost = MILESTONES[k] < 50 ? 0.3 : 0.02, shifts = [];
+    for (let j = 0, p = (1 - lost) ** n; j <= n; j++) { shifts.push([j, p]); p *= (n - j) / (j + 1) * lost / (1 - lost); }
+    spread(shifts);
+    for (let s = noise * n; s > 0; s--) { const d = Math.min(1, s) / 2; spread([[-1, d], [0, 1 - 2 * d], [1, d]]); }
+    raw = to;
+  };
+  const evening = (rewarded) => {
+    for (const [x, p] of margin) margin.set(x, p * ((raw - x >= MILESTONES[k + 1]) === rewarded ? 1 - SLIP : rewarded ? SLIP : LATE));
+    normalize();
+    if (rewarded) k++;
+  };
+  normalize();
+  for (let c = first; c <= lastCut; c += DAY_S) {
+    move(Math.round(counterAt(points, c) ?? raw));
+    evening(hits.has(c));
+  }
+  return {
+    move, evening,
+    chance: () => { let p = 0; for (const [x, q] of margin) if (raw - x >= MILESTONES[k + 1]) p += q; return p * (1 - LATE); },
+    left: () => { let n = 0; for (const [x, q] of margin) n += q * Math.max(0, MILESTONES[k + 1] - raw + x); return n; },
+    get step() { return MILESTONES[k + 1] - MILESTONES[k]; },
+    get milestone() { return MILESTONES[k + 1]; },
+  };
+}
+
+/* Models likely to be rewarded in the next evenings, the likeliest first.
+   `tonight` and `soon` (within `horizon` evenings) are probabilities. */
+export function nextRewards(bills, days, { readings = [], now, horizon = 3, minChance = 0.25, limit = 6 } = {}) {
+  const all = Object.entries(days).map(([day, v]) => ({ t: v.t || dOf(day).getTime() / 1000, d: v.d || {} })).concat(readings).sort((a, b) => a.t - b.t);
+  if (!all.length) return [];
+  const last = all.at(-1), at = now ?? last.t;
+  const cut = Math.floor((at + 3600) / DAY_S) * DAY_S;   // after 23:00 UTC tonight's points are in
+  const rewards = bills.filter((b) => b.k === "d" && b.design).map((b) => ({ ...b, sec: billDate(b.t).getTime() / 1000 })).sort((a, b) => a.sec - b.sec);
+  const recent = rewards.filter((b) => b.sec >= at - 90 * DAY_S).map((b) => b.v);
+  const usual = recent.length ? quantile(recent, 0.5) : 10;
+  const out = [];
+  for (const id of Object.keys(last.d)) {
+    const points = all.filter((r) => r.d[id]).map((r) => [r.t, stepScore(r.d[id])]);
+    const paid = rewards.filter((b) => b.design === id);
+    const cuts = paid.map((b) => paidUntil(b.sec));
+    const done = cuts.includes(cut);                     // tonight's reward already here
+    const model = trackModel(points, cuts, done ? cut : cut - DAY_S);
+    if (!model) continue;
+    const end = points.at(-1), from = Math.max(points[0][0], end[0] - 7 * DAY_S);
+    const pace = end[0] > from ? Math.max(0, (end[1] - counterAt(points, from)) / (end[0] - from)) : 0;
+    let none = 1, tonight = 0, left = null;
+    for (let n = done ? 1 : 0; n < horizon; n++) {
+      const c = cut + n * DAY_S;
+      model.move(Math.round(c <= end[0] ? counterAt(points, c) : end[1] + pace * (c - end[0])));
+      const p = model.chance();
+      left ??= model.left();   // as of the first evening to come
+      if (n === 0) tonight = p;
+      none *= 1 - p;
+      model.evening(false);
+    }
+    if (1 - none < minChance) continue;
+    const lastThree = paid.slice(-3).map((b) => b.v);
+    out.push({ id, tonight, soon: 1 - none, left: Math.round(left), step: model.step, milestone: model.milestone, first: !paid.length,
+      points: Math.round((lastThree.length ? lastThree.reduce((a, b) => a + b, 0) / lastThree.length : usual) * 10) / 10 });
+  }
+  return out.sort((a, b) => b.soon - a.soon || b.tonight - a.tonight).slice(0, limit);
 }

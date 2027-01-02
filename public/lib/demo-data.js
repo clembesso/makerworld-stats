@@ -2,7 +2,7 @@
  * The invented demo account (61 days of snapshots, 400 days of points),
  * computed for a given day. Used by DEMO=1 and by the online demo page.
  */
-import { addDays } from "./core.js";
+import { addDays, MILESTONES, stepScore } from "./core.js";
 
 const NAMES = ["Articulated Dragon", "Cable Organiser", "Desk Planter", "Snap-fit Box", "Phone Stand", "Gear Fidget",
   "Lithophane Lamp", "Bag Clip Set", "Wall Hook", "Spool Holder", "Mini Vase", "Coaster Set"];
@@ -25,13 +25,29 @@ export function demoData(today) {
   }
   const bills = [];
   let bal = 0;
+  // In the snapshots, models are rewarded at their milestones like the real ones.
+  const paid = designs.map(() => 0), valid = designs.map(() => 0);
+  const milestones = (k) => designs.forEach((d, i) => {
+    const row = (n) => stepScore(days[addDays(today, -n)].d[d.id]);
+    if (k === 59) {
+      valid[i] = Math.floor(0.95 * row(60));
+      paid[i] = MILESTONES.findIndex((m) => m > valid[i]) - 1;
+    }
+    valid[i] += row(k + 1) - row(Math.min(60, k + 2));
+    if (valid[i] < MILESTONES[paid[i] + 1]) return;
+    const v = Math.round((8 + 8 * rnd()) * 100) / 100;
+    bills.push([`${addDays(today, -k)} 22:10`, "d", v, d.id, ""]);
+    paid[i]++; bal += v;
+  });
   for (let k = 400; k >= 1; k--) {
     const day = addDays(today, -k);
     for (let n = 0; n < 3; n++) {
       const v = Math.round(rnd() * 6 * 100) / 100, i = Math.floor(rnd() * rnd() * designs.length);
+      if (n < 2 && k < 60) continue;
       bills.push([`${day} 0${n + 1}:00`, n === 2 ? "i" : "d", v, designs[i].id, n === 2 ? 7001 : ""]);
       bal += v;
     }
+    if (k < 60) milestones(k);
     if (bal >= 524 && rnd() < 0.3) { bills.push([`${day} 09:30`, "x", -524, "", ""]); bal -= 524; }
   }
   bills.reverse();

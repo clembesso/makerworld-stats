@@ -40,7 +40,7 @@ function applyLang() {
 const modelUrl = (id, slug) => `https://makerworld.com/${T.mw}/models/${id}${slug ? "-" + slug : ""}`;
 
 /* ── data ─────────────────────────────────────────────────────────────── */
-function prepare(state, days) {
+function prepare(state, days, readings = []) {
   const latest = state.latest;
   const bills = (state.bills || []).map(([t, k, v, design, inst]) => ({
     t, k, v: +v, design: design ? String(design) : "", inst: inst ? String(inst) : "", day: localDay(billDate(t), ZONE),
@@ -57,20 +57,20 @@ function prepare(state, days) {
     bills, balance, offset: balance - billSum,
     designs, byId: Object.fromEntries(designs.map((d) => [String(d.id), d])),
     instances: latest.instances.map((i) => ({ id: i.id, design: i.designId, title: i.title || "", print: i.printCount || 0 })),
-    days, dayKeys: Object.keys(days).sort(),
+    days, dayKeys: Object.keys(days).sort(), readings,
     titles: state.titles || {}, points: state.points || {},
     today: localDay(new Date(), ZONE),
   };
 }
 
 async function loadAndRender() {
-  const { settings, state, days, timeZone } = await api("api/data");
+  const { settings, state, days, readings, timeZone } = await api("api/data");
   ZONE = timeZone || undefined;
   const before = SET?.lang;
   SET = normalize(settings);
   if (SET.lang !== before) applyLang();
   if (!state || !state.latest || !Object.keys(days).length) return false;
-  P = prepare(state, days);
+  P = prepare(state, days, readings);
   $("loading").hidden = true;
   $("gate").hidden = true;
   $("app").hidden = false;
@@ -272,21 +272,23 @@ function renderSoon(p) {
   const box = $("soon");
   box.replaceChildren();
   if (p.dayKeys.length < 3 || !p.bills.some((b) => b.k === "d")) { $("soonSub").textContent = T.soonNeed; return; }
-  const rows = nextRewards(p.bills, p.days);
+  // The counters read on this visit are fresher than the noon snapshot.
+  const live = { t: p.t, d: Object.fromEntries(p.designs.map((d) => [String(d.id), d.now])) };
+  const rows = nextRewards(p.bills, p.days, { readings: [...p.readings, live] });
   $("soonSub").textContent = rows.length ? T.soonSub : T.soonNone;
+  const pct = (v) => Math.round(v * 20) * 5;   // no false precision
   for (const r of rows) {
     const m = p.byId[r.id] || {};
-    const tag = r.ratio >= 1 ? el("span", { class: "tag up", text: T.soonDue })
-      : el("span", { class: "tag" + (r.ratio >= 0.8 ? " hint" : ""), text: r.ratio >= 0.8 ? T.soonClose : T.soonNear });
+    const tag = r.tonight >= 0.5 ? el("span", { class: "tag up", text: T.soonTonight(pct(r.tonight)) })
+      : el("span", { class: "tag" + (r.soon >= 0.6 ? " hint" : ""), text: T.soonThree(pct(r.soon)) });
     const chips = el("div", { class: "chips" }, tag);
     if (r.first) chips.append(el("span", { class: "tag", text: T.soonFirst }));
-    if (r.ratio < 1 && r.daysLeft) chips.append(el("span", { class: "chip", text: T.soonDays(r.daysLeft) }));
     const fill = el("i");
-    fill.style.width = `${Math.min(100, Math.round(r.ratio * 100))}%`;   // CSSOM: allowed by the CSP
+    fill.style.width = `${Math.min(100, Math.max(0, Math.round((1 - r.left / r.step) * 100)))}%`;   // CSSOM: allowed by the CSP
     box.append(el("li", {}, thumb(m.cover),
       el("div", { class: "t" },
         el("a", { href: modelUrl(r.id, m.slug), target: "_blank", rel: "noreferrer", text: m.title || "#" + r.id }),
-        el("div", { class: "sub", text: (r.first ? T.soonFirstProgress : T.soonProgress)(fmt(r.progress), fmt(r.step)) }),
+        el("div", { class: "sub", text: r.left > 0 ? T.soonLeft(fmt(r.left), fmt(r.milestone)) : T.soonReached(fmt(r.milestone)) }),
         el("div", { class: "bar" }, fill), chips),
       el("span", { class: "pts num", text: T.soonPoints(fmt(Math.round(r.points))) })));
   }

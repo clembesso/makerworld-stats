@@ -91,29 +91,41 @@ test("settings are normalised", () => {
   assert.deepEqual(s.printers, [{ name: "X", price: 100, url: "" }]);
 });
 
-test("next rewards: progress since the last reward, the model's own step, first reward at 10", async () => {
-  const { nextRewards } = await import("../public/lib/core.js");
+test("next rewards: fixed milestones, activity up to the day before, first reward at 10", async () => {
+  const { nextRewards, MILESTONES } = await import("../public/lib/core.js");
+  assert.deepEqual(MILESTONES.slice(0, 9), [0, 10, 20, 30, 40, 50, 75, 100, 125]);
   const row = (dl, pr) => [0, 0, pr, dl, 0, 0];
-  const days = {
-    "2026-12-01": { d: { a: row(10, 0), b: row(0, 0), c: row(100, 0) } },
-    "2026-12-05": { d: { a: row(30, 0), b: row(4, 0), c: row(101, 0) } },
-    "2026-12-09": { d: { a: row(50, 0), b: row(6, 2), c: row(102, 0) } },
-    "2026-12-12": { d: { a: row(68, 0), b: row(7, 2), c: row(103, 0) } },
-  };
-  const bills = [
-    { k: "d", v: 12, design: "a", day: "2026-12-01" },
-    { k: "d", v: 14, design: "a", day: "2026-12-05" },
-    { k: "d", v: 16, design: "a", day: "2026-12-09" },
-    { k: "d", v: 9, design: "c", day: "2026-12-11" },
-  ];
-  const r = nextRewards(bills, days);
-  const a = r.find((x) => x.id === "a");
-  assert.equal(a.step, 20);          // steps of 20 seen twice
-  assert.equal(a.progress, 18);
-  assert.equal(a.points, 14);        // mean of the last three
-  assert.equal(a.daysLeft, 1);       // 2 left at 38 / 11 days pace
-  const b = r.find((x) => x.id === "b");
-  assert.equal(b.first, true);       // 7 + 2 × 2 = 11 ≥ 10
-  assert.equal(b.ratio >= 1, true);
-  assert.equal(r.some((x) => x.id === "c"), false);   // just paid
+  const noon = (d) => Date.UTC(2026, 11, d, 12) / 1000;
+  const day = (d) => `2026-12-${String(d).padStart(2, "0")}`;
+  const days = {};
+  // a: 5 a day, paid at each 25; b: new, passes 10 on the 10th; c: still
+  for (let d = 1; d <= 12; d++) days[day(d)] = { t: noon(d), d: { a: row(70 + 5 * d, 0), b: row(d >= 10 ? 7 : 1, d >= 10 ? 4 : 0), c: row(51, 0) } };
+  const old = (id, n) => Array.from({ length: n }, (_, i) => ({ k: "d", v: 14, design: id, t: `2026-10-${String(i + 1).padStart(2, "0")} 22:10` }));
+  const bills = [...old("a", 6), ...old("c", 5),
+    { k: "d", v: 12, design: "a", t: "2026-12-07 22:10" }];          // milestone 100, counter 102.5 at midnight
+  const at = (d) => nextRewards(bills, Object.fromEntries(Object.entries(days).filter(([k]) => k <= day(d))), { minChance: 0 });
+  const a = at(8).find((x) => x.id === "a");
+  assert.equal(a.milestone, 125);
+  assert.equal(a.step, 25);
+  assert.ok(a.left > 12 && a.left < 24, `left ${a.left}`);
+  assert.ok(a.tonight < 0.05);                                       // just paid
+  assert.equal(a.points, 13.3);
+  const a12 = at(12).find((x) => x.id === "a");
+  assert.ok(a12.soon > 0.5 && a12.soon > a12.tonight);
+  const b = at(11).find((x) => x.id === "b");
+  assert.equal(b.first, true);
+  assert.ok(b.tonight > 0.3);
+  assert.equal(nextRewards(bills, days).some((x) => x.id === "c"), false);
+});
+
+test("next rewards: a reward already received tonight is not announced again", async () => {
+  const { nextRewards } = await import("../public/lib/core.js");
+  const days = {};
+  for (let d = 1; d <= 6; d++) days[`2026-12-0${d}`] = { t: Date.UTC(2026, 11, d, 12) / 1000, d: { a: [0, 0, 0, 3 * d, 0, 0] } };
+  const live = { t: Date.UTC(2026, 11, 6, 22, 30) / 1000, d: { a: [0, 0, 0, 19, 0, 0] } };
+  const before = nextRewards([], days, { minChance: 0 })[0];
+  const after = nextRewards([{ k: "d", v: 9, design: "a", t: "2026-12-06 22:05" }], days, { readings: [live], minChance: 0 })[0];
+  assert.ok(before.tonight > 0.25, `tonight ${before.tonight}`);   // 16 or 17 shown, about 30 % may not count
+  assert.equal(after.tonight, 0);
+  assert.equal(after.milestone, 20);
 });
